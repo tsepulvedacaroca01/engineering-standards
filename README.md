@@ -1,0 +1,103 @@
+# engineering-standards
+
+Fuente única de verdad con las convenciones de arquitectura, patrones técnicos y estándares de ingeniería **Backend (Django)** y **Frontend (Nx + Next.js + React + MUI)** para desarrollo asistido por agentes de IA (**Codex, Gemini/Antigravity, Claude Code, Cursor** y cualquier agente compatible con Agent Skills).
+
+**Principios centrales:**
+1. **Arquitectura compartida en un solo repo:** las convenciones técnicas viven únicamente aquí en forma de skills con carga progresiva (`references/`).
+2. **Negocio propio por proyecto:** el modelo de negocio, los flujos de dominio y la operación viven en el `docs/` de cada repositorio.
+3. **Cross-stack sin fricción:** al instalarse globalmente, cualquier desarrollador o agente trabajando en backend Django puede activar `react-next-core`/`react-mui-ui` al tocar el frontend hermano (y viceversa).
+
+---
+
+## Skills incluidas (9 skills)
+
+### Backend — Django
+
+| Skill | Perfil | Cuándo se usa |
+|---|---|---|
+| [`django-core`](skills/django-core/SKILL.md) | **Obligatorio** | Todos los proyectos Django: estilo Python/Ruff, modelos `BaseV3`, serializers, viewsets, servicios, señales, helpers, admin, tests/factories, búsqueda Postgres, eager loading, Excel (`polars+xlsxwriter+COPY` + guía de migración), PDF (WeasyPrint), tablas derivadas, Docker optimizado (local/Cloud Run/Proxmox), GCP/deploy, inicialización, commands, git/PRs y dependencias. |
+| [`django-api-saas`](skills/django-api-saas/SKILL.md) | **Aditivo (API/SaaS)** | APIs 100%, multi-tenant (`django-tenants`), `HasRolePermission`, WebSockets/Daphne, `/panel/` interno con CSP + ECharts, captura de errores y contratos E2E. |
+| [`django-monolith`](skills/django-monolith/SKILL.md) | **Aditivo (Monolito)** | Monolitos Django + HTMX: templates, ciclo de vida JS (`MyApp`), DataTables, vistas/forms/CRUD, modales, CSS/theming + responsive + entity badges, Select2, sidebar, status register, Google Maps, Driver.js tours, reportes jerárquicos y permisos monolito. |
+| [`django-library`](skills/django-library/SKILL.md) | **Aditivo (Librería)** | Librerías Python/Django reutilizables como `django-general-utils` (tests SQLite in-memory, matriz de compatibilidad Python/Django, shims PEP 562, dry-run en consumidores). |
+
+### Frontend — Nx + Next.js + React + MUI
+
+| Skill | Perfil | Cuándo se usa |
+|---|---|---|
+| [`react-next-core`](skills/react-next-core/SKILL.md) | **Obligatorio** | Todos los frontends Nx + Next.js: Pages Router dual-file, `proxy.ts`, `/_auth/*`, RTK Query (`FieldSelector`, `axiosBaseQuery`), Formik (`withFormik`), ESLint (`no-barrel-files`, `mui-path-imports`), Jest + Cypress 3 capas y sharding, presupuestos de rendimiento (`LazyMotion`), Docker standalone + Cloud Run/BuildKit/Secret Manager, error reporting, SEO, inicialización y git/PRs. |
+| [`react-mui-ui`](skills/react-mui-ui/SKILL.md) | **Aditivo (UI/UX)** | MUI v9, dark mode WCAG (`check:colors`), `AdvancedTable` + `TableFilterBar` + `FilterDrawer`, modales/drawers globales, suite de inputs Formik+MUI + `useAutosave`, `DetailLayout`, visores lazy de documentos (PDF/DOCX/Excel), protocolo `ux-review` (Playwright 4-matrix), `<PermissionGate>` y tours guiados. |
+| [`react-library`](skills/react-library/SKILL.md) | **Aditivo (Librería)** | Librerías compartidas React/TS/MUI estilo `react-general-utils` (monorepo `pnpm`, `tsup` ESM+CJS+`.d.ts`, subpath exports sin barrels, `typesVersions`, `peerDependencies`, GitHub Packages con `ignore-scripts=true` y dry-run en consumidores). |
+
+### Utilitarias transversales
+
+| Skill | Perfil | Cuándo se usa |
+|---|---|---|
+| [`docx-user-manual`](skills/docx-user-manual/SKILL.md) | **Utilitaria** | Pipeline reproducible Pandoc → DOCX → PDF (LibreOffice) para manuales de usuario sin duplicación de imágenes ni saltos rotos. |
+| [`dev-planning`](skills/dev-planning/SKILL.md) | **Utilitaria** | Metodología de planificación, estimación con IA (factor 0,6×), etapas ≤ 2 semanas y registro de decisiones `D#`. |
+
+---
+
+## Instalación y sincronización en equipo
+
+Cuando se actualiza este repositorio, **todos los proyectos (Django y React) absorben el cambio sin duplicar docs ni abrir PRs de sincronización**.
+
+### Opción A — Clon Git + symlinks (recomendada, cero dependencia de Node)
+
+```bash
+git clone https://github.com/tsepulvedacaroca01/engineering-standards.git ~/Proyectos/engineering-standards
+cd ~/Proyectos/engineering-standards
+./install.sh              # o ./install.sh --all-agents (incluye ~/.codex y ~/.cursor)
+```
+
+Sincronizar actualizaciones en 1 segundo:
+
+```bash
+engineering-standards-sync
+```
+
+### Opción B — Vía `skills` CLI (compatible con `npx skills`)
+
+```bash
+npx skills add tsepulvedacaroca01/engineering-standards -g -y
+# Actualizar más adelante:
+npx skills update
+```
+
+### Aviso automático de actualizaciones en el equipo
+
+Cada proyecto puede integrar `scripts/check_standards_sync.py` en `.pre-commit-config.yaml` o en `SessionStart`: verifica las skills instaladas y revisa `origin/main` como máximo 1 vez cada 24h (offline-safe, timeout 3s).
+
+---
+
+## Estructura estándar de negocio dentro de cada proyecto
+
+```text
+<proyecto>/
+├── AGENTS.md                 # <= 12 KB (nunca > 24 KB). Declara perfiles, overrides y mapa a docs/
+├── CLAUDE.md                 # 1 línea: @AGENTS.md
+└── docs/
+    ├── 00-project.md         # Dominio, stack/versiones, apps/módulos, auth/roles, infra propia
+    ├── apps/                 # (Backend) 1 ficha por app Django + README.md con grafo de FKs
+    ├── domain/               # Flujos transversales de negocio
+    ├── integrations/         # APIs externas y contratos con repos hermanos (back ↔ front ↔ mobile)
+    ├── debt.md               # Bugs conocidos, quirks intencionales y deuda técnica ACTIVA
+    ├── ops/                  # Secretos, staging, costos, alertas, audits/ y runbooks/
+    └── client/               # (Opcional) Manuales de usuario, matrices cliente, reportes ejecutivos
+```
+
+### Combinación de perfiles por tipo de proyecto
+
+| Tipo de proyecto | Skills declaradas en `AGENTS.md` |
+|---|---|
+| SaaS API Django multi-tenant | `django-core`, `django-api-saas` |
+| Monolito Django + HTMX | `django-core`, `django-monolith` |
+| Librería Django compartida | `django-core` *(estilo/git/deps)*, `django-library` |
+| Frontend Nx + Next.js + MUI | `react-next-core`, `react-mui-ui` |
+| Librería React/TS compartida | `react-next-core` *(estilo/git/testing)*, `react-library` |
+
+---
+
+## Gobernanza, MCPs y mantención
+
+- [MAINTENANCE.md](MAINTENANCE.md): presupuesto de tokens (anti-bloat), privacidad de repositorio público y criterios de admisión antes de abrir un PR aquí.
+- [MCP_SETUP.md](MCP_SETUP.md): servidores MCP recomendados (`context7`, `playwright`, `context-mode`, Postgres dev) y matriz de configuración para **Codex, Gemini/Antigravity, Claude Code, Cursor** y otros agentes.

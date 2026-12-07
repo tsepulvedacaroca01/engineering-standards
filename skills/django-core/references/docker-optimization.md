@@ -1,0 +1,240 @@
+# Construcción Optimizada de Docker (Local, Producción Cloud Run y Proxmox)
+
+> Convención transversal para construir imágenes Docker pequeñas, rápidas de compilar (máximo aprovechamiento de caché BuildKit), seguras y eficientes en RAM/CPU en los tres entornos habituales: **desarrollo local**, **producción en Cloud Run (GCP)** y **servidores propios / Proxmox**.
+
+---
+
+## 1. `.dockerignore` obligatorio (primera línea de eficiencia)
+
+Un `.dockerignore` incompleto envía cientos de MB al daemon, filtra secretos a la imagen y rompe el caché de capas cada vez que editas un archivo `.md` o corres tests.
+
+```dockerignore
+# Control de versiones, IDEs y documentación (editar docs nunca debe invalidar el build)
+.git
+.github
+.idea
+.vscode
+.cursor
+docs
+*.md
+AGENTS.md
+CLAUDE.md
+
+# Entornos locales, secretos y archivos temporales
+.venv
+venv/
+.env
+.env.*
+secrets/
+*.log
+*.sql
+*.sql.gz
+*.dump
+
+# Cachés y artefactos de tests/lint
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache
+.ruff_cache
+.coverage
+htmlcov/
+pytest-coverage.txt
+pytest.xml
+
+# Archivos generados en runtime
+media/
+static_root/
+
+# Compose y Dockerfiles de otros entornos
+docker/dev
+docker/staging
+docker/proxmox
+docker-compose*.yml
+```
+
+> **Regla:** si una data migration vieja usó fixtures en `<app>/fixtures/migrations` ya aplicadas en producción, pueden excluirse en `.dockerignore` documentando cómo restaurarlas si se levanta una BD desde cero.
+
+---
+
+## 2. Anatomía del `Dockerfile` multi-stage de producción
+
+Separar las capas por **frecuencia de cambio** (sistema → dependencias Python → estáticos → código) y aislar herramientas pesadas (Node/MJML, Playwright/Chromium) en targets separados.
+
+```dockerfile
+# syntax=docker/dockerfile:1.7
+
+# -----------------------------------------------------------------------------
+# ETAPA 1: Builder de Python (compiladores y headers solo viven aquí)
+# -----------------------------------------------------------------------------
+FROM python:3.14-slim-trixie AS builder-python
+
+WORKDIR /app
+
+# SIEMPRE fijar versión de uv (nunca `:latest`: cada release invalida el caché)
+COPY --from=ghcr.io/astral-sh/uv:0.12.24 /uv /uvx /bin/
+
+RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+    --mount=type=cache,target=/var/lib/apt,sharing=locked \
+    apt-get update && apt-get install -y --no-install-recommends \
+        build-essential \
+        libpq-dev \
+        git \
+        libffi-dev \
+        libssl-dev \
+        zlib1g-dev \
+        libjpeg-dev \
+        libwebp-dev
+
+ENV UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy \
+    UV_PYTHON_DOWNLOADS=never \
+    UV_PROJECT_ENVIRONMENT=/opt/venv
+
+# Copiar solo lockfiles antes del código para maximizar cache hit
+COPY pyproject.toml uv.lock ./
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv sync --frozen --no-dev --no-install-project
+
+# -----------------------------------------------------------------------------
+# ETAPA 2: Runtime del sistema (solo librerías compartidas, sin compiladores)
+# -----------------------------------------------------------------------------
+FROM python:3.14-slim-trixie AS system-base
+
+WORKDIR /app
+
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    VIRTUAL_ENV=/opt/venv \
+    PATH="/opt/venv/bin:$PATH" \
+    XDG_CACHE_HOME=/tmp/.cache
+
+RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+    --mount=type=cache,target=/var/lib/apt,sharing=locked \
+    apt-get update && apt-get install -y --no-install-recommends \
+        ca-certificates \
+        libpq5 \
+        gettext \
+        gdal-bin \
+        libfontconfig1 \
+        libharfbuzz-subset0 \
+        libwebp7 \
+    && mkdir -p /var/cache/fontconfig /tmp/.cache \
+    && chmod -R 777 /var/cache/fontconfig /tmp/.cache \
+    && fc-cache -f
+
+# Usuario sin privilegios para runtime (obligatorio en producción y Proxmox)
+RUN groupadd --system app && useradd --system --gid app --home /app app
+
+# -----------------------------------------------------------------------------
+# ETAPA 2.bis: Estáticos con hash de contenido en build time
+# -----------------------------------------------------------------------------
+FROM system-base AS static-build
+
+COPY --from=builder-python /opt/venv /opt/venv
+COPY . .
+
+# SECRET_KEY dummy solo para build (no se persiste como ENV ni firma nada real)
+RUN SECRET_KEY=build-only-not-a-secret STATIC_HASHING=True \
+    python manage.py collectstatic --noinput --ignore=*.map
+
+# Target mínimo para exportar estáticos a GCS en Cloud Build sin bajar toda la imagen
+FROM scratch AS static-export
+COPY --from=static-build /app/static_root /
+
+# -----------------------------------------------------------------------------
+# ETAPA 3: Runner HTTP principal (imagen final liviana)
+# -----------------------------------------------------------------------------
+FROM system-base AS runner
+
+COPY --from=builder-python /opt/venv /opt/venv
+COPY --chown=app:app . .
+COPY --from=static-build --chown=app:app /app/static_root /app/static_root
+
+ENV STATIC_HASHING=True
+USER app
+EXPOSE 8000
+
+# WSGI por defecto (sync). Cambiar a Daphne solo si el proyecto usa WebSockets.
+CMD ["gunicorn", "main.wsgi:application", \
+     "--bind", "0.0.0.0:8000", \
+     "--workers", "2", \
+     "--threads", "4", \
+     "--worker-tmp-dir", "/dev/shm", \
+     "--max-requests", "1000", \
+     "--max-requests-jitter", "100", \
+     "--timeout", "120", \
+     "--access-logfile", "-"]
+```
+
+### Targets pesados opcionales (nunca en `runner`)
+- **`runner-worker` (MJML / Node.js):** hereda de `system-base`, instala Node + `mjml` **antes** de copiar `/opt/venv` y el código para no reconstruir esa capa en cada deploy.
+- **`runner-browser` (Playwright / Chromium):** hereda de `system-base`, copia `/opt/venv`, corre `playwright install --with-deps chromium` con `PLAYWRIGHT_BROWSERS_PATH=/ms-playwright` **antes** de `COPY . .`. Solo se usa en Cloud Run Jobs dedicados.
+
+---
+
+## 3. Reglas por entorno
+
+### A. Desarrollo local (`docker-compose.dev.yml`)
+- **Venv fuera de `/app`:** `UV_PROJECT_ENVIRONMENT=/opt/venv` permite montar `.:/app` sin pisar las dependencias instaladas.
+- **Permisos de archivos:** usar `user: "${UID:-1000}:${GID:-1000}"` en el servicio Django para que `makemigrations`, `ruff` y scripts no creen archivos propiedad de `root`.
+- **Inicialización de BD sin fricción:** montar el **directorio** `./docker/dev/db-init:/docker-entrypoint-initdb.d` (no un archivo único) para que `docker compose up` funcione incluso sin dump local.
+- **Imágenes de BD:** usar `postgis/postgis:17-3.5` (con `platform: linux/amd64` si el equipo mezcla Apple Silicon y Linux x86_64).
+- **No medir rendimiento en `runserver` ni con `DEBUG=True`:** levanta el target de producción (`gunicorn` + `DEBUG=False`) para benchmarks o pruebas Locust.
+
+### B. Producción en Cloud Run (GCP)
+- **BuildKit + caché remoto en Cloud Build:** habilitar `DOCKER_BUILDKIT=1`, usar `--cache-from` / `--cache-to type=registry,mode=max` sobre Artifact Registry y máquina `E2_HIGHCPU_8`.
+- **`--provenance=false` obligatorio en `docker buildx build`:** evita manifiestos de atestación huérfanos que bloquean o confunden políticas de limpieza de Artifact Registry.
+- **Estáticos fuera del runtime:** `collectstatic` corre en `static-build`, `static-export` sube los archivos a GCS (`gcloud storage rsync` **sin `--delete`**) y el contenedor solo lee el manifest local `staticfiles.json`.
+- **Migraciones fuera del `CMD`:** `manage.py migrate` corre en un Cloud Run Job pre-deploy (nunca dentro del `CMD` del contenedor HTTP, donde N réplicas competirían por locks al arrancar).
+- **Memoria en `/tmp`:** en Cloud Run `/tmp` es `tmpfs` (consume RAM del contenedor). Cuidar archivos temporales de Polars/Excel/WeasyPrint y borrarlos en bloques `try/finally` o `tempfile.TemporaryDirectory()`.
+- **Prueba local contra Cloud SQL:** `gcr.io/cloud-sql-connectors/cloud-sql-proxy:2` es **distroless** (sin `sh` ni `ls`), por lo que no soporta `healthcheck` por comando; usar `depends_on: condition: service_started`.
+
+### C. Servidores propios / Proxmox (`docker-compose.proxmox.yml`)
+Diferencias clave respecto a Cloud Run cuando el despliegue vive en una VM / LXC de Proxmox con Nginx delante:
+
+1. **Imagen inmutable (no montar `.:/app` en producción Proxmox):** compilar el código dentro de la imagen (`target: runner`) y montar volúmenes **únicamente** para datos persistentes (`media:/app/media`, `static_root:/app/static_root` compartido con Nginx en modo `:ro`, y volumen nombrado `pgdata:/var/lib/postgresql/data`).
+2. **Migraciones como paso separado o servicio one-shot:** no mezclar `migrate && collectstatic && gunicorn` en el mismo `CMD` de arranque; ejecutar `docker compose run --rm app-django python manage.py migrate` (y `collectstatic` en el build o paso previo) durante el script de deploy para evitar reinicios lentos o carreras si hay más de un contenedor.
+3. **Rotación de logs obligatoria (evita llenar el disco de la VM):**
+   ```yaml
+   logging:
+     driver: "json-file"
+     options:
+       max-size: "20m"
+       max-file: "5"
+   ```
+4. **Seguridad de red en Postgres/Redis:** nunca publicar `5432:5432` ni `6379:6379` hacia `0.0.0.0`; dejarlos en la red interna de Compose o, si hace falta acceso vía túnel SSH, enlazar exclusivamente a `127.0.0.1:5432:5432`.
+5. **Recursos y memoria compartida (`shm_size`):**
+   - En PostgreSQL, asignar `shm_size: 256m` (o `512m` según RAM de la VM) para evitar errores `No space left on device` en queries paralelas o `COPY`/joins grandes.
+   - Definir `deploy.resources.limits.memory` o `mem_limit` en contenedores auxiliares (Celery, scraping, Playwright) para que un pico no dispare el OOM killer sobre PostgreSQL.
+6. **Nginx delante de Django:**
+   - Servir `/static/` y `/media/` directamente desde Nginx (nunca desde Gunicorn/Daphne) con caché largo para archivos con hash (`Cache-Control: public, max-age=31536000, immutable`).
+   - Configurar `client_max_body_size` explícito (acorde al límite de subida de la app) y timeouts (`proxy_read_timeout`) coherentes con `--timeout` de Gunicorn.
+7. **Healthchecks reales:**
+   - Postgres: `pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}` + `depends_on: condition: service_healthy`.
+   - Django: endpoint liviano `/healthz/` (sin tocar sesiones ni templates) con `start_period: 20s`.
+
+---
+
+## 4. Dimensionamiento eficiente de Gunicorn vs Daphne
+
+| Parámetro | Recomendación | Por qué |
+|---|---|---|
+| **Servidor** | **Gunicorn WSGI** si es sync; **Daphne ASGI** solo si usa WebSockets | Django envuelve vistas sync en ASGI con `thread_sensitive=True` (serializa el proceso). |
+| **`--workers`** | Cloud Run (1–2 vCPU): `2` (con `GUNICORN_WORKERS` por env). Proxmox (N vCPU): `min(2 * vCPU + 1, límite de RAM / ~250 MB)` | Cada worker duplica la memoria base de Python + Django; dimensionar primero por RAM y `max_connections` de Postgres. |
+| **`--threads`** | `2`–`4` con `--worker-class gthread` | Aprovecha espera de I/O (DB, APIs externas) sin duplicar memoria por worker. |
+| **`--worker-tmp-dir /dev/shm`** | Siempre en Linux/Docker | Evita bloqueos del heartbeat de Gunicorn por latencia de disco en overlayfs. |
+| **`--max-requests` + `--max-requests-jitter`** | `1000` + `100` | Recicla workers periódicamente mitigando fragmentación de memoria o fugas lentas de librerías C (Pillow, WeasyPrint, GDAL) sin reiniciar todos a la vez. |
+| **`--preload`** | **Evitar** si hay conexiones DB/TLS abiertas al importar módulos | Preload puede compartir file descriptors de sockets entre forks si algún código inicializa clientes en import time. |
+
+---
+
+## 5. Checklist de verificación de eficiencia Docker
+
+- [ ] `.dockerignore` excluye `.git`, `.venv`, `docs`, `*.md`, `media`, `static_root`, `.env*` y `secrets/`.
+- [ ] Versión de `uv` fijada en el `Dockerfile` (no `:latest`).
+- [ ] `COPY pyproject.toml uv.lock` y `uv sync` ocurren **antes** de `COPY . .`.
+- [ ] Imagen final basada en `slim`, sin `build-essential` ni headers `-dev`, corriendo como usuario no-root (`USER app`).
+- [ ] Herramientas pesadas (MJML/Node, Chromium/Playwright) aisladas en targets separados (`runner-worker`, `runner-browser`).
+- [ ] En Cloud Build: `--provenance=false` y caché de registry activo.
+- [ ] En Proxmox: rotación de logs (`max-size`/`max-file`), Postgres sin puerto público `0.0.0.0`, volumen nombrado `pgdata`, `shm_size` configurado y `migrate` fuera del `CMD`.
