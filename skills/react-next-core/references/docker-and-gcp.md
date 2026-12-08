@@ -169,6 +169,8 @@ Internet → HTTPS Load Balancer único (ejemplo.cl + *.ejemplo.cl)
 - Ambos servicios de Cloud Run usan `--ingress=internal-and-cloud-load-balancing` (no accesibles directamente por su URL `*.run.app`).
 - Las rutas de sesión del frontend viven en `/_auth/*` (rewritten a `pages/api/auth/*`) para nunca chocar con `/api/*` del balanceador.
 - Configuración típica de Cloud Run frontend: `--port=3000 --concurrency=80 --min-instances=0 --max-instances=3 --memory=1Gi --cpu=1 --timeout=60 --cpu-boost --allow-unauthenticated`.
+- En `next.config.js`, cuando el contenedor standalone (`node apps/<app>/server.js`) sirve sin Nginx intermedio en Cloud Run, mantener **`compress: true`** y **`poweredByHeader: false`** (compresión gzip directa de HTML/JS/CSS sin filtrar `X-Powered-By`).
+- En Cloud CDN / HTTPS Load Balancer, asegurar que las rutas `/_next/static/*` conserven `Cache-Control: public, max-age=31536000, immutable` emitido por Next.js en lugar de sobrescribir el TTL a valores cortos (ej. `max-age=3600`).
 
 ### Secret Manager con `scripts/env-secrets.mjs`
 

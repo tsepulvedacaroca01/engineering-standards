@@ -26,9 +26,11 @@ animaciones y soporte dual claro/oscuro en aplicaciones React 19 + Next.js + Mat
    importar siempre el archivo concreto.
 3. **Componentes como `function` con nombre:** facilita trazas en DevTools y evita exportar flechas
    anónimas por defecto. Usar `import type` para todos los tipos.
-4. **Estilos con Emotion (`CacheProvider`):** el tema es un objeto JS generado por `getTheme(mode)`,
-   no variables CSS (`colorSchemes`/`cssVariables`/`theme.vars`), para que todas las llamadas a
-   `alpha(theme.palette.*, n)` funcionen en ambos modos sin reescritura.
+4. **Estilos con Emotion (`CacheProvider` + SSR sin duplicación en Turbopack):**
+   - El tema es un objeto JS generado por `getTheme(mode)`, no variables CSS (`colorSchemes`/`cssVariables`/`theme.vars`), para que todas las llamadas a `alpha(theme.palette.*, n)` funcionen en ambos modos sin reescritura.
+   - Con **React 19 + Next.js Turbopack + MUI v9**, Turbopack puede externalizar `@emotion/react` en `apps/<app>` (CJS) mientras `@mui/*` resuelve su versión ESM interna, dividiendo `EmotionCacheContext` en dos instancias y emitiendo decenas de `<style data-emotion>` dispersos en `<body>`. Para consolidar todo en `<head>` en SSR:
+     - En `MyDocument.getInitialProps`, activar `cache.compat = true` en el caché de Emotion pasado a `renderPage`.
+     - En `next.config.js`, incluir `transpilePackages: ['@emotion/react']` (dejando `@mui/*` fuera de `transpilePackages` por ser ESM nativo).
 
 ---
 

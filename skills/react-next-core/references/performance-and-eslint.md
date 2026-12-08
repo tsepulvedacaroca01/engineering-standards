@@ -33,11 +33,18 @@ Reglas estáticas de ESLint (incluyendo React Compiler), arquitectura de carga d
 
 Todo lo que vive en `_app.tsx`, layout, topbar o sidebar se descarga en **todas** las páginas.
 
-### Animaciones: `LazyMotion` + `m.*` (nunca `motion.*`)
+### Animaciones: `LazyMotion` asíncrono + `m.*` (nunca `motion.*`)
 
-- Montar `<LazyMotion features={domAnimation}>` **una sola vez en `_app.tsx`**, rodeando el layout completo.
+- Montar `<LazyMotion features={loadDomAnimation}>` **una sola vez en `_app.tsx`**, rodeando el layout completo.
+- Cargar `domAnimation` de forma diferida desde la librería compartida (`domAnimationFeatures.ts` reexporta `domAnimation`; `loadDomAnimation.ts` hace `() => import('./domAnimationFeatures').then((mod) => mod.domAnimation)`). En monorepo Nx con `@nx/enforce-module-boundaries`, mantener `import('./...')` dentro de `@components-commons/*` evita el error de límite de módulos al importar dinámicamente desde `apps/<app>`.
 - Usar siempre `m.div`, `m.span`, etc. (`import { m } from 'framer-motion'`). `motion.*` arrastra todas las features (~50 KB extra) al bundle compartido.
 - Si una pantalla puntual requiere `layout`, `layoutId` o `drag`, envolver solo esa pantalla en `<LazyMotionMax>` (carga `domMax` de forma diferida al montar esa pantalla).
+
+### Separación de shell público vs. autenticado (`LazyAuthenticatedShell`)
+
+En apps multi-tenant con páginas públicas de aterrizaje/precios/registro (que marcan `layoutProps: { disabled: true }` en `getStaticProps`/`getServerSideProps`), **no cargar en `_app.tsx` el shell autenticado ni dependencias de workspace**:
+- Mover `SidebarLayout`, `LocalizationProvider` + `AdapterDayjs` + locales de `dayjs`, `NuqsAdapter`, `preloadSweetAlerts()`, trackers de navegación y paneles globales autenticados a un componente `AuthenticatedShell` cargado vía `next/dynamic(() => import('./AuthenticatedShell'), { ssr: false })` **solo** cuando `!pageProps?.layoutProps?.disabled`.
+- Las rutas públicas solo reciben `CacheProvider` + tema + `LazyMotion` + `CssBaseline` + `<Component />` (+ banner de consentimiento/footer público), reduciendo drásticamente el JS del primer pintado en móvil y desktop.
 
 ### Imports dinámicos obligatorios (`next/dynamic` / `import()`)
 
@@ -45,10 +52,11 @@ Mover fuera del primer load todo lo que solo aparece tras una interacción del u
 - Modales, drawers, visores de documentos (PDF/DOCX/Excel), editores rich-text (Tiptap/Quill), gráficos (Highcharts/ECharts), recorridos guiados y popovers de filtros con `@mui/x-date-pickers` (`LazyDatePicker`, ~140 KB).
 - Overlays cerrados **no se montan** (`GlobalOverlays` monta solo lo abierto; drawers pesados usan `unmountOnExit`).
 - Esqueletos de carga divididos por variante en lugar de un único archivo gigante con todas las variantes.
+- No registrar locales o paquetes MUI no usados en `theme.ts` ni en `modularizeImports`/`optimizePackageImports` (por ejemplo, quitar `@mui/x-data-grid` y `dataGridEsES` si el proyecto usa una tabla propia).
 
 ### Evitar `sweetalert2` eager: fachada lazy
 
-Nunca importar `sweetalert2` ni `sweetalert2-react-content` desde componentes de carga inicial (~74 KB). Exponer una fachada lazy en `@components-commons/sweet-alert/*` que importe `sweetalert2` bajo demanda en `.fire()` y haga `preloadSweetAlerts()` en `requestIdleCallback` desde `_app.tsx`.
+Nunca importar `sweetalert2` ni `sweetalert2-react-content` desde componentes de carga inicial (~74 KB). Exponer una fachada lazy en `@components-commons/sweet-alert/*` que importe `sweetalert2` bajo demanda en `.fire()` y haga `preloadSweetAlerts()` en `requestIdleCallback` desde `AuthenticatedShell` (no en páginas públicas).
 
 ### Evitar `i18next` / `react-i18next`: micro-traductor `createTranslator`
 
@@ -93,7 +101,11 @@ export function createTranslator(dictionary: Dict, language = 'es-CL') {
 1. **Guarda automatizada `pnpm run check:perf` (corre en CI):** verifica estáticamente cero `motion.*`, cero `i18next`, cero `sweetalert2` directo, cero `connect` del store completo (`currentStore`), cero `withModal`/`withDrawer` con estado fuera de la lista blanca, cero `setParams({ search: e.target.value })` por tecla (usar `UrlSearchField` con estado local + debounce), cero `ActionsComponent={() => ...}` inline en `TablePagination` (usar fábrica estable), `LazyDatePicker` en filtros y cero defaults `[]`/`{}` inline en inputs memoizados.
 2. **Memoización con criterio:** no agregar `useMemo`/`useCallback`/`React.memo` por reflejo; aplicar solo ante re-renders medidos (tarjetas Kanban, filas de tabla, inputs Formik, sub-componentes de TopBar con estado propio).
 3. **Commits en reposo = 0** y **CLS ≤ 0,1** (reservar altura final en skeletons; `<img>` con `width`/`height` explícitos).
-4. **Assets en `public/`:** peso máximo 150 KB por archivo (`pnpm run check:assets`), imágenes a ×3 del tamaño visible, jamás un SVG con raster base64 incrustado, `images.unoptimized: true` en `next.config.js` (evita carga CPU en Cloud Run) y `Cache-Control: public, max-age=86400, stale-while-revalidate=604800` para `/logos/*`, `/favicon/*`, `/images/*`.
+4. **Build moderno y preloads SSR limpios:**
+   - Definir `browserslist` moderno en `package.json` (`["chrome >= 111", "edge >= 111", "firefox >= 113", "safari >= 16.4", "ios_saf >= 16.4", "and_chr >= 111"]`) para eliminar polyfills heredados en bundles cliente.
+   - Mantener los paquetes MUI v9 ESM nativos **fuera** de `transpilePackages` en `next.config.js` (acelera el build y evita recompilar código ya modularizado); dejar solo paquetes que requieran unificación CJS/ESM como `@emotion/react`.
+   - En imágenes SSR bajo el pliegue (por ejemplo, wordmark del footer), marcar `loading="lazy"` en `<img>` para que React 19 / Next.js no emitan `<link rel="preload" as="image">` compitiendo con el LCP.
+5. **Assets en `public/`:** peso máximo 150 KB por archivo (`pnpm run check:assets`), imágenes a ×3 del tamaño visible, jamás un SVG con raster base64 incrustado, `images.unoptimized: true` en `next.config.js` (evita carga CPU en Cloud Run) y `Cache-Control: public, max-age=86400, stale-while-revalidate=604800` para `/logos/*`, `/favicon/*`, `/images/*`.
 
 ---
 
