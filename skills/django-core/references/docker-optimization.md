@@ -46,20 +46,26 @@ pytest.xml
 media/
 static_root/
 
-# Compose y Dockerfiles de otros entornos
+# Docker/Compose de otros entornos (no necesarios en la imagen HTTP)
 docker/dev
 docker/staging
 docker/proxmox
+docker/production/clamav-scanner
 docker-compose*.yml
+cloudbuild.yaml
+# Si otro Dockerfile compilado desde la raíz copia un script puntual:
+# !docker/proxmox/app-nginx/install-brotli.sh
 ```
 
-> **Regla:** si una data migration vieja usó fixtures en `<app>/fixtures/migrations` ya aplicadas en producción, pueden excluirse en `.dockerignore` documentando cómo restaurarlas si se levanta una BD desde cero.
+> **Regla Cloud Build (`.gcloudignore`):** además de `.dockerignore`, definir `.gcloudignore` con las mismas exclusiones (pero **conservando** `!cloudbuild.yaml`, `!.dockerignore` y `!docker/production/app-django/Dockerfile`) para que `gcloud builds submit .` no suba `.git`, `docs/`, dumps de dev ni cachés. Verificable con `gcloud meta list-files-for-upload`.
+>
+> **Regla fixtures:** si una data migration vieja usó fixtures en `<app>/fixtures/migrations` ya aplicadas en producción, pueden excluirse en `.dockerignore` documentando cómo restaurarlas si se levanta una BD desde cero.
 
 ---
 
 ## 2. Anatomía del `Dockerfile` multi-stage de producción
 
-Separar las capas por **frecuencia de cambio** (sistema → dependencias Python → estáticos → código) y aislar herramientas pesadas (Node/MJML, Playwright/Chromium) en targets separados.
+Separar las capas por **frecuencia de cambio** (sistema → dependencias Python → estáticos → código), aislar herramientas pesadas (Node/MJML, Playwright/Chromium) en targets separados y separar paquetes de test/lint (`pytest*`, `ruff`, `freezegun`, `django-extensions`) en `[dependency-groups].dev` para que `--no-dev` los excluya de producción.
 
 ```dockerfile
 # syntax=docker/dockerfile:1.7
@@ -76,15 +82,16 @@ COPY --from=ghcr.io/astral-sh/uv:0.12.24 /uv /uvx /bin/
 
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
-    apt-get update && apt-get install -y --no-install-recommends \
-        build-essential \
-        libpq-dev \
-        git \
-        libffi-dev \
-        libssl-dev \
-        zlib1g-dev \
-        libjpeg-dev \
-        libwebp-dev
+    rm -f /etc/apt/apt.conf.d/docker-clean \
+    && apt-get update && apt-get install -y --no-install-recommends \
+           build-essential \
+           libpq-dev \
+           git \
+           libffi-dev \
+           libssl-dev \
+           zlib1g-dev \
+           libjpeg-dev \
+           libwebp-dev
 
 ENV UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy \
@@ -109,22 +116,28 @@ ENV PYTHONUNBUFFERED=1 \
     PATH="/opt/venv/bin:$PATH" \
     XDG_CACHE_HOME=/tmp/.cache
 
+# Al retirar `graphviz` / `xfonts-*` / `*-dev`, declarar explícitamente WeasyPrint (Pango + fontconfig + fuente TTF) y libwebp7
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
-    apt-get update && apt-get install -y --no-install-recommends \
-        ca-certificates \
-        libpq5 \
-        gettext \
-        gdal-bin \
-        libfontconfig1 \
-        libharfbuzz-subset0 \
-        libwebp7 \
+    rm -f /etc/apt/apt.conf.d/docker-clean \
+    && apt-get update && apt-get install -y --no-install-recommends \
+           ca-certificates \
+           libpq5 \
+           gettext \
+           gdal-bin \
+           fontconfig \
+           libpango-1.0-0 \
+           libpangoft2-1.0-0 \
+           libpangocairo-1.0-0 \
+           libharfbuzz-subset0 \
+           libwebp7 \
+           fonts-dejavu-core \
     && mkdir -p /var/cache/fontconfig /tmp/.cache \
     && chmod -R 777 /var/cache/fontconfig /tmp/.cache \
     && fc-cache -f
 
-# Usuario sin privilegios para runtime (obligatorio en producción y Proxmox)
-RUN groupadd --system app && useradd --system --gid app --home /app app
+# Usuario sin privilegios para runtime (chown /app evita PermissionError si alguna librería escribe logs en WORKDIR)
+RUN groupadd --system app && useradd --system --gid app --home /app app && chown app:app /app
 
 # -----------------------------------------------------------------------------
 # ETAPA 2.bis: Estáticos con hash de contenido en build time
@@ -168,22 +181,23 @@ CMD ["gunicorn", "main.wsgi:application", \
 ```
 
 ### Targets pesados opcionales (nunca en `runner`)
-- **`runner-worker` (MJML / Node.js):** hereda de `system-base`, instala Node + `mjml` **antes** de copiar `/opt/venv` y el código para no reconstruir esa capa en cada deploy.
-- **`runner-browser` (Playwright / Chromium):** hereda de `system-base`, copia `/opt/venv`, corre `playwright install --with-deps chromium` con `PLAYWRIGHT_BROWSERS_PATH=/ms-playwright` **antes** de `COPY . .`. Solo se usa en Cloud Run Jobs dedicados.
+- **`runner-worker` (MJML / Node.js):** hereda de `system-base`, instala `curl` + Node + `mjml` en una sola capa **antes** de copiar `/opt/venv` y el código (`npm cache clean --force && apt-get purge -y curl`), con `--chown=app:app` y `USER app`.
+- **`runner-browser` (Playwright / Chromium):** hereda de `system-base`, copia `/opt/venv`, corre `playwright install --with-deps chromium` con `PLAYWRIGHT_BROWSERS_PATH=/ms-playwright` + `chmod -R a+rX /ms-playwright` **antes** de `COPY --chown=app:app . .`, y corre con `USER app`. Solo se usa en Cloud Run Jobs dedicados.
+- **`rm -f /etc/apt/apt.conf.d/docker-clean` antes de `apt-get`:** obligatorio cuando se usa `--mount=type=cache,target=/var/cache/apt` en Debian slim para que el hook de limpieza no vacíe la caché compartida; las banderas `--mount=...` van justo después de `RUN`.
 
 ---
 
 ## 3. Reglas por entorno
 
 ### A. Desarrollo local (`docker-compose.dev.yml`)
-- **Venv fuera de `/app`:** `UV_PROJECT_ENVIRONMENT=/opt/venv` permite montar `.:/app` sin pisar las dependencias instaladas.
+- **Venv fuera de `/app` y sin `COPY . .`:** `UV_PROJECT_ENVIRONMENT=/opt/venv` + omitir `COPY . .` en el `Dockerfile` dev cuando `docker-compose.dev.yml` monta `.:/app` evita reconstrucciones y capas de GB por cambios de código; usar `uv sync --frozen --no-install-project` (con grupo `dev`) y versión fija de `uv` igual que en producción.
 - **Permisos de archivos:** usar `user: "${UID:-1000}:${GID:-1000}"` en el servicio Django para que `makemigrations`, `ruff` y scripts no creen archivos propiedad de `root`.
-- **Inicialización de BD sin fricción:** montar el **directorio** `./docker/dev/db-init:/docker-entrypoint-initdb.d` (no un archivo único) para que `docker compose up` funcione incluso sin dump local.
+- **Inicialización de BD y salud:** montar el **directorio** `./docker/dev/db-init:/docker-entrypoint-initdb.d`, añadir `shm_size: 256m` y `healthcheck` (`pg_isready`) en PostGIS, y depender con `condition: service_healthy`.
 - **Imágenes de BD:** usar `postgis/postgis:17-3.5` (con `platform: linux/amd64` si el equipo mezcla Apple Silicon y Linux x86_64).
-- **No medir rendimiento en `runserver` ni con `DEBUG=True`:** levanta el target de producción (`gunicorn` + `DEBUG=False`) para benchmarks o pruebas Locust.
+- **No medir rendimiento en `runserver` ni con `DEBUG=True`:** levanta el target de producción (`gunicorn`/`daphne` + `DEBUG=False`) para benchmarks o pruebas Locust.
 
 ### B. Producción en Cloud Run (GCP)
-- **BuildKit + caché remoto en Cloud Build:** habilitar `DOCKER_BUILDKIT=1`, usar `--cache-from` / `--cache-to type=registry,mode=max` sobre Artifact Registry y máquina `E2_HIGHCPU_8`.
+- **BuildKit + caché remoto en Cloud Build:** habilitar `DOCKER_BUILDKIT=1`, usar `--cache-from` / `--cache-to type=registry,mode=max` sobre Artifact Registry y máquina `E2_HIGHCPU_8`. En builds multi-target (`runner`, `runner-worker`, `runner-browser`), incluir `--cache-from type=registry,ref=$_IMAGE_REPO:buildcache-runner` también en los targets secundarios para reutilizar `builder-python` y `system-base` cuando sus cachés propios estén fríos.
 - **`--provenance=false` obligatorio en `docker buildx build`:** evita manifiestos de atestación huérfanos que bloquean o confunden políticas de limpieza de Artifact Registry.
 - **Estáticos fuera del runtime:** `collectstatic` corre en `static-build`, `static-export` sube los archivos a GCS (`gcloud storage rsync` **sin `--delete`**) y el contenedor solo lee el manifest local `staticfiles.json`.
 - **Migraciones fuera del `CMD`:** `manage.py migrate` corre en un Cloud Run Job pre-deploy (nunca dentro del `CMD` del contenedor HTTP, donde N réplicas competirían por locks al arrancar).
@@ -207,9 +221,10 @@ Diferencias clave respecto a Cloud Run cuando el despliegue vive en una VM / LXC
 5. **Recursos y memoria compartida (`shm_size`):**
    - En PostgreSQL, asignar `shm_size: 256m` (o `512m` según RAM de la VM) para evitar errores `No space left on device` en queries paralelas o `COPY`/joins grandes.
    - Definir `deploy.resources.limits.memory` o `mem_limit` en contenedores auxiliares (Celery, scraping, Playwright) para que un pico no dispare el OOM killer sobre PostgreSQL.
-6. **Nginx delante de Django:**
-   - Servir `/static/` y `/media/` directamente desde Nginx (nunca desde Gunicorn/Daphne) con caché largo para archivos con hash (`Cache-Control: public, max-age=31536000, immutable`).
-   - Configurar `client_max_body_size` explícito (acorde al límite de subida de la app) y timeouts (`proxy_read_timeout`) coherentes con `--timeout` de Gunicorn.
+6. **Nginx delante de Django (y módulos Brotli compatibles):**
+   - Si compilas `ngx_http_brotli` dinámico, mantén **la misma base libc** en builder y runtime (`nginx:<ver>` → `nginx:<ver>`; nunca builder Debian → runtime Alpine).
+   - Servir `/static/` y `/media/` directamente desde Nginx (nunca desde Gunicorn/Daphne), **sin** `autoindex on` ni `error_log ... debug`, con caché largo para `/static/` (`Cache-Control: public, max-age=31536000, immutable`).
+   - Configurar `client_max_body_size`, `proxy_read_timeout` coherente con `--timeout` y cabeceras WebSocket (`proxy_http_version 1.1`, `Upgrade`, `Connection`) si corre Daphne.
 7. **Healthchecks reales:**
    - Postgres: `pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}` + `depends_on: condition: service_healthy`.
    - Django: endpoint liviano `/healthz/` (sin tocar sesiones ni templates) con `start_period: 20s`.
