@@ -187,6 +187,16 @@ content.on('click', '.btn-remove-child', function () {
 });
 ```
 
+- **Exclusión de animaciones genéricas y alineación:** si un bloque de child forms implementa animaciones CSS propias (`wof-ref-entering` / `wof-row-leaving`), excluir explícitamente su selector de las animaciones genéricas en `htmx-events.js` y fijar la altura de botones/iconos inline en filas al mismo alto del input (`40px`, `margin-top: 0`) para evitar desalineaciones visuales.
+
+---
+
+## Guardas globales DataTables y AutoNumeric v4
+
+1. **Nunca envolver `$.fn.dataTable` como objeto jQuery:** escribir `$($.fn.dataTable)` en DOM ready provoca `TypeError: this.each is not a function` porque `$.fn.dataTable` es el constructor de plugin, no un elemento DOM ni selector. Para escuchar redibujados globales usar siempre `$(document).on('draw.dt', ...)` comprobando `$.fn.DataTable?.isDataTable(...)`.
+2. **Guardas en cargadores compartidos de tablas:** funciones globales como `initializeTables()` y `destroyTables()` (invocadas por `htmx-events.js` en todo swap de modal) deben verificar `if (!$.fn?.DataTable || typeof AjaxDatatableViewUtils === 'undefined') return;` para no fallar en formularios sin tabla; inversamente, todo formulario que abra un modal con DataTable embebido debe mantener `jquery.dataTables.min.js` y `ajax_datatable/js/utils.js` cargados en sus bloques `css`/`script`.
+3. **AutoNumeric v4 sin ruido en consola:** incluir `showWarnings: false` dentro de `autoNumericSettings` cuando la configuración usa `allowDecimalPadding: false` o overrides puntuales por atributo `data-decimal-places`, preservando la precisión global por defecto.
+
 ---
 
 ## Tooltips Bootstrap

@@ -202,6 +202,13 @@ Para alertas tipo «lleva N días sin actividad»:
 - Persistir en la entidad el inicio ya notificado (`inactivity_notified_since`) y notificar solo cuando el inicio actual difiere.
 - Escribir la marca **solo si el aviso llegó a algún destinatario**, usando `QuerySet.update()` (sin señales, sin fila de `simple_history`, sin mover `updated_at`).
 
+### Reporte estructurado de errores externos y vistas previas sin mutar BD
+
+Cuando una operación dispara una API tributaria o de terceros propensa a rechazos por esquema o timeouts:
+- **Parser estructurado (`ErrorReport` dataclass):** normalizar el cuerpo HTTP (JSON propio, dict `ModelState` ASP.NET, HTML o texto plano) y las excepciones de red (`ConnectTimeout` vs `ReadTimeout` vs `ConnectionError`) en un objeto uniforme `{title, summary, details, hint, status_code, raw_excerpt, retry_safe}`. Marcar `retry_safe=False` en `ReadTimeout` para advertir al usuario que consulte antes de reenviar (el servidor remoto pudo haber emitido el documento aunque la respuesta expirara).
+- **Precedencia de hints contextuales:** evaluar reglas específicas (p. ej. validación de dirección/despacho) antes de tokens generales (`rut`/`auxiliar`/`cliente`) cuando un mismo mensaje contiene ambos términos.
+- **Previsualización con homólogo de prueba en transacción revertida:** si el usuario necesita probar el envío antes de emitir un documento oficial, construir el payload con el tipo de documento de prueba explícitamente forzado (`force_test=True`) dentro de un `transaction.savepoint()`, ejecutar `transaction.savepoint_rollback(sid)` **antes** de invocar el cliente HTTP externo y nunca persistir el registro definitivo — garantizando BD, stock y reservas intactas ante éxito o error.
+
 ---
 
 ## 6. Trazabilidad con OpenTelemetry (`@trace_step`)

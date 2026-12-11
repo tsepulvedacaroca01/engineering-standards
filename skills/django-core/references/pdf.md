@@ -354,12 +354,41 @@ def render_pdf_action(self, instance) -> str:
 
 ---
 
-## 4. Checklist de PDF nuevo
+## 4. Checklist de PDF nuevo y rendimiento en producción
 
 - [ ] Motor WeasyPrint (`django-weasyprint`); sin `wkhtmltopdf` ni `<script>`.
 - [ ] Template standalone (sin `{% extends %}`), importa `static/pdf/css/base.css` primero, sin prefijos `-webkit-`.
 - [ ] Paginación manual devolviendo siempre al menos 1 página; info en `page.page == 0`, totales/firmas en última página.
 - [ ] Todos los números formateados con `get_<campo>_format_decimal` / `format_decimal()` (Babel), nunca crudos.
 - [ ] Soporta `?preview=1` (`inline`) y descarga por defecto (`attachment` con `filename`).
-- [ ] **Adaptador API:** función pura `render_<entidad>_pdf` en `utils/<entidad>/` (nunca Service), `render_to_string(..., request=request)`, `DjangoURLFetcher()`, `@extend_schema` con `format: binary`.
-- [ ] **Adaptador Monolito:** orden de mixins `PermissionRequiredMixin, WeasyTemplateResponseMixin, TemplateView`, `get_object_or_404(..., pk=pk)`, botón DataTable con `?preview=1`, `target="_blank"` y `fa-fw`.
+- [ ] **Adaptador API:** función pura `render_<entidad>_pdf` en `utils/<entidad>/` (nunca Service), `render_to_string(..., request=request)`, fetcher local, `@extend_schema` con `format: binary`.
+- [ ] **Adaptador Monolito:** orden de mixins `PermissionRequiredMixin, FastWeasyTemplateResponseMixin, TemplateView` (o subclase local equivalente), `get_object_or_404(..., pk=pk)`, botón DataTable con `?preview=1`, `target="_blank"` y `fa-fw`.
+
+---
+
+## 5. Optimización de rendimiento WeasyPrint en producción y consultas O(1)
+
+El `DjangoURLFetcher` estándar de `django-weasyprint` **solo intercepta URLs `file://`**:
+
+```python
+if url.startswith('file:'):  # DjangoURLFetcher ignora https://cdn.miapp.cl/static/...
+```
+
+Cuando en producción/staging `STATIC_URL` apunta a un dominio CDN (`https://cdn.ejemplo.cl/static/`), `{% static %}` emite URLs HTTPS completas, causando **peticiones HTTPS externas por cada CSS, fuente y logo en cada PDF**.
+
+### Pipeline optimizado obligatorio (`main/utils/pdf.py`)
+
+1. **`CachedStaticURLFetcher(DjangoURLFetcher)`:**
+   - Interceptar tanto `file://` como `http(s)://` cuyo host coincida con `settings.STATIC_URL` (o `localhost`/`127.0.0.1`/`testserver`) y cuya ruta empiece por el path de `STATIC_URL` (limpiando query strings `?v=...` vía `urlparse`).
+   - Resolver en disco en orden seguro (verificando `candidate.is_relative_to(static_root)` contra path traversal): `Path(settings.STATIC_ROOT) / relative_path` (soporta archivos con hash de `HashedStaticStorage` sin depender del `@lru_cache` interno de `django_weasyprint`) → reverse-lookup sobre `hashed_files` → `staticfiles.finders.find()`.
+   - Guardar `(bytes, content_type, file_url, mtime)` en una caché en memoria acotada (`threading.RLock`, máx ~128 entradas): hit directo sin disco en `DEBUG=False`, verificación por `mtime` en `DEBUG=True`, devolviendo siempre un `io.BytesIO(raw_bytes)` nuevo.
+2. **Reutilización thread-local de `FontConfiguration` y `image_cache`:**
+   - En lugar de instanciar `weasyprint.text.fonts.FontConfiguration()` en cada request, almacenar una instancia por hilo en `threading.local()`.
+   - Pasar un `cache` acotado por hilo en `get_document()` (`self._options.setdefault('cache', ...)`) para evitar decodificar el logo repetidamente en procesos multithread (ej. Gunicorn `--threads`).
+   - Sobrescribir `get_base_url()` para devolver `settings.WEASYPRINT_BASEURL` directamente sin llamar `request.build_absolute_uri('/')` si el setting ya está definido.
+3. **Consultas O(1) antes del renderizado:**
+   - Precargar instancia padre y relaciones (`select_related`, `prefetch_related`, `select_properties`).
+   - Reemplazar llamadas por ítem dentro del bucle (ej. stock por ubicación, precios por cliente) por una única consulta batch antes de armar `raw_items`.
+   - Unificar la hoja CSS del módulo (evitar que variantes de una misma guía apunten a rutas CSS duplicadas para maximizar hits de caché).
+4. **Test obligatorio bajo `STATIC_URL` HTTPS:**
+   - Verificar con `@override_settings(DEBUG=False, STATIC_URL='https://cdn.ejemplo.cl/static/')` y guardia de red activa que el PDF arranca en `%PDF-`, lee estáticos desde disco/caché sin tráfico externo y mantiene `CaptureQueriesContext` constante entre 1 y N ítems.

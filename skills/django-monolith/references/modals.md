@@ -255,6 +255,9 @@ Para acciones repetibles (ej. subir adjuntos mientras se ve el listado):
     - *Fecha de corte acumulada:* `Hoy (todo el inventario)` (default), `Ayer`, `Hace 7 días`, `Fin mes anterior`, `Fin año anterior`.
   - **Modo completo con precaución (`all_data=true`):** al elegir exportar toda la historia, atenuar/deshabilitar los inputs de fecha, mostrar alerta inline advirtiendo peso y tiempo de generación, y exigir confirmación explícita antes de iniciar el `fetch`.
   - **Resumen en vivo + inputs con ícono:** envolver cada `<input type="date">` en `.input-group` con ícono de calendario, validar rango (`started_at <= ends_at`) inline sin recargar página, y mostrar un bloque resumen actualizado en vivo indicando fechas y hojas incluidas en el Excel.
+- **Modales ejecutivos pre-vuelo vs. prueba en vivo (acciones críticas/tributarias):**
+  - Compartir un único generador de checklist pre-vuelo en JS (chips verde/rojo para unidades > 0, ubicaciones asignadas, completitud de kits, campos regulatorios y referencias) entre el modal de confirmación definitiva y el modal de vista previa de prueba.
+  - Mostrar banner de alcance claro (emisión oficial irreversible vs. documento de prueba sin validez ni mutación de stock), bloque de contexto comercial/operativo precargado en O(1), alerta bloqueante inline que deshabilite el botón de confirmación cuando falten requisitos obligatorios, y botón cruzado en el footer para saltar directamente a la vista previa de prueba (`hidden.bs.modal` one-shot antes de `.show()`).
 - **Historial de estados (`Prefetch` obligatorio):** ordenar **descendente** (`-created_at`) para que `forloop.first` corresponda al estado actual (`.timeline-item--current`), con `select_related('status', 'created_by')` (ver [status-register.md](status-register.md)):
 
 ```python
