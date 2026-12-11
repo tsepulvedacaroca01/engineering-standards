@@ -378,6 +378,17 @@ Cuando ≥ 2 vistas del mismo módulo ensamblan exactamente la misma respuesta `
 
 ---
 
+## Formularios operativos con filas dinámicas hijo en O(1)
+
+Cuando una vista `UpdateView` edita una entidad padre junto a múltiples formularios hijo (`inline`/dinámicos + líneas HTMX):
+
+1. **Precarga en bloque (cero N+1 en `<select>` y `to_python`):** usar `PreloadedModelChoiceField` + `configure_preloaded_choice_field` cargando productos, ubicaciones y stock agregado en bloque (`in_bulk` / query agregada única) tanto en `GET` como en `POST` y en el endpoint HTMX `add-row`.
+2. **Parsing seguro de UUID en `POST`:** toda reconstrucción o reordenamiento de filas enviadas debe validar PKs con `parse_uuid_pk(raw)` (`try/except ValueError`), **nunca** `.isdigit()` ni `default=0` (falla silenciosamente cuando los modelos heredan PK `uuid`). Ordenar por `(bucket, str(group_id), str(pk), is_extra)` para evitar comparar `UUID` con `int` o `str`.
+3. **Validar antes de mutar:** ejecutar `is_valid()` sobre todos los formularios hijo (y verificar reglas de negocio/disponibilidad) **antes** de mutar estado en la entidad padre, liberar reservas o crear entidades derivadas; si ocurre un `ValidationError` al guardar dentro de `transaction.atomic()`, revertir con `transaction.savepoint_rollback(sid)`, refrescar `self.object` y re-renderizar `context | {...}` sin perder variables del contexto inicial (`instance`, resúmenes, totales).
+4. **Feedback en vivo y barra de acciones estándar:** acompañar el listado de ítems con una barra de estado en vivo (totales seleccionados/pendientes, aviso de parcialidad si aplica, ubicaciones faltantes y botón `Restaurar cantidades`) y usar botones Bootstrap estándar del tema (`.btn-outline-secondary`, `.btn-outline-primary`, `.btn-primary`) en la barra de acciones.
+
+---
+
 ## Checklist: crear un nuevo módulo CRUD
 
 1. **Modelo:** `<app>/models/<model>.py` + exportar en `<app>/models/__init__.py`.
