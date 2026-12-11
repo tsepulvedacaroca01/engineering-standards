@@ -199,7 +199,10 @@ Cuando elegir una opción depende de una métrica auxiliar (ej. stock disponible
 
 ---
 
-## Destrucción y CSS
+## Destrucción, filtros en modales y CSS
 
 - Al remover dinámicamente un fragmento con Select2 (ej. un child form), destruir antes con el patrón defensivo `if ($el.data('select2')) { try { $el.select2('destroy'); } catch (e) {} }`.
-- El `z-index: 1060` de `.select2-container--open` y el color del botón `.select2-selection__clear` viven globalmente en `static/css/modules/base.css` (ver [css-and-theming.md](css-and-theming.md)).
+- **Inicialización idempotente (`initSelect`):** omitir elementos que ya tengan `$el.data('select2')` y fijar `width: '100%'` explícito (en modales cerrados o ocultos evita ancho inicial `0px`).
+- **Filtros Select2 en modales Bootstrap sin `dropdownParent`:** cuando Select2 usa `dropdownParent: $('body')` sobre un modal Bootstrap (ej. `#downloadModal` con z-index en CSS `.select2-container--open { z-index: 10000 !important }`), agregar `data-bs-focus="false"` al `<div class="modal">` para que el focus-trap de Bootstrap 5 no bloquee la escritura en el campo de búsqueda del dropdown.
+- **Eventos de cambio con Select2:** Select2 dispara eventos jQuery (`$(el).on('change', ...)`), **no** dispara `addEventListener('change', ...)` nativo del DOM. Al copiar o limpiar valores por código, usar `$(el).val(value).trigger('change.select2')`.
+- **CSS homologado con `.form-select`:** `.select2-selection--single` y `.form-select` deben compartir la misma superficie (`--brand-surface`), borde (`--brand-border-strong`), altura (`2.5rem` / `2.25rem` para `.form-select-sm`) y anillo focus en `static/css/modules/brand.css` y `static/css/modules/base.css` (ver [css-and-theming.md](css-and-theming.md)).

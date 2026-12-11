@@ -36,6 +36,7 @@ static/vendor/               # Assets de terceros (NO modificar)
 
 - **Hex hardcodeados en botones/badges:** muchos temas compilan `.btn-success`, `.btn-outline-*`, `.badge-*` con hex literales dentro de `--bs-btn-bg` sin leer `var(--bs-*)`. Verificar con `grep -n "^\.btn-outline-warning {" -A 5 static/css/style.css`; si hay hex literal, agregar overrides de 2 reglas (normal + `:hover/:focus/:active`) en `brand.css`.
 - **SweetAlert2:** trae colores propios sin variables compartidas — sobreescribir `.swal2-confirm`, `.swal2-cancel`, `.swal2-deny` en `brand.css` (con `!important` documentado).
+- **`.form-select` vs `--bs-body-bg` gris en modales:** Bootstrap/temas asignan `background-color: var(--bs-body-bg)` a `.form-select`; si `--bs-body-bg` es un gris de página (`#F4F6F9`), los `<select>` nativos (sobre todo dentro de modales) se ven sin fondo frente a Select2 (`#fff`). Definir explícitamente en `brand.css` `.form-select { background-color: var(--brand-surface); ... }` usando siempre **`background-color:`** (nunca `background:` shorthand, o desaparece el chevron SVG de Bootstrap) e igualar altura/borde/focus con `.select2-selection--single` en `base.css`.
 - **Especificidad de tipografía del tema y tipografía única en tablas:** varios bundles JS fijan `body[data-typography="poppins"]` (`0,0,1,0`), que gana a `body { font-family: ... }` (`0,0,0,1`). Neutralizar ese selector junto a `table.dataTable`, `.dataTables_wrapper`, controles de formulario, `.swal2-popup`, `.tooltip` y `.popover` en `brand.css`. Evitar mezclar fuentes monoespacio en códigos o montos dentro de la UI web: usar la fuente base + `font-variant-numeric: tabular-nums` para alinear dígitos.
 - **Íconos FontAwesome Solid en sidebar (`mm-active`):** algunos temas compilados (W3CRM/DexignZone) declaran `font-weight: 300` y `color: #fff` en `.deznav .metismenu > li.mm-active > a i`. Con FontAwesome 6 Free Solid (`fa-solid`) peso `300` oculta el ícono: forzar `font-weight: 900 !important` (y `400` en `.fa-regular`) en `brand.css` para estados expandido, colapsado y hover.
 - **Superficies separadas (`--nav-headbg` vs `--sidebar-bg`):** no unificar el fondo del logo con el fondo del menú si el menú tiene texto oscuro. Revisar siempre con `grep -n "var(--<nombre>)" static/css/style.css` qué selectores consumen una variable antes de cambiarla.
@@ -76,12 +77,27 @@ table.dataTable thead th.dt-actions-col { z-index: 3; background-color: var(--br
 table.dataTable tbody td.dt-actions-col { z-index: 2; background-color: var(--brand-surface) !important; }
 table.dataTable tbody td.dt-actions-col.dt-actions-col--open { z-index: 25; }
 
-/* Select2: asegura dropdown sobre modales Bootstrap (1055) y botón limpiar visible */
+/* Select2: asegura dropdown sobre modales Bootstrap (1055), superficie homologada y botón limpiar visible */
 .select2-container--open {
-    z-index: 1060;
+    z-index: 10000 !important;
+}
+.select2-container--default .select2-selection--single {
+    background-color: var(--brand-surface);
+    border: 1px solid var(--brand-border-strong);
+    border-radius: 0.375rem;
+    height: 2.5rem;
+}
+.select2-container--default.select2-container--focus .select2-selection--single,
+.select2-container--default.select2-container--open .select2-selection--single {
+    border-color: var(--brand-primary);
+    box-shadow: 0 0 0 0.2rem rgba(var(--brand-primary-rgb), 0.18);
+    outline: 0;
 }
 .select2-container--default .select2-selection--single .select2-selection__clear {
-    color: #6c757d;
+    color: var(--brand-text-muted);
+}
+select.form-select-sm + .select2-container--default .select2-selection--single {
+    height: 2.25rem;
 }
 
 /* django-ckeditor: el wrapper trae display:inline-block inline; el textarea debe ocultarse */
