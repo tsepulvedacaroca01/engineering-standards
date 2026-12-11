@@ -163,14 +163,18 @@ class MiModeloViewSet(mixins.ListModelMixin, GenericViewSet):
         )
 ```
 
+### Filtros de fecha, MIME y consultas `O(1)`
+
+- **Tipo MIME estándar OpenXML:** usar siempre `XLSX_CONTENT_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"` en `FileResponse` (nunca `"text/xlsx"`).
+- **Intervalos semiabiertos compatibles con índices B-Tree:** convertir rangos de fecha a datetimes locales conscientes de zona con helpers compartidos (`local_midnight`, `local_day_end`, `local_day_bounds` en `main/utils/excel/dates.py`) y filtrar con `created_at__gte=start, created_at__lt=end` (nunca `__date__gte`/`__date__lte`, que inhiben índices). Permitir rangos de un solo día (`started_at == ends_at`).
+- **Exportación completa opcional (`all_data=BooleanField(default=False)`):** cuando negocio necesite exportar todo el historial sin fechas, declararlo explícitamente en el serializer (omitiendo el filtro de fechas y ajustando `file_name`), respaldado en UI por advertencia y confirmación explícita.
+- **Agregaciones `O(1)` en reportes multi-bodega / multi-ubicación:** nunca iterar bodega por bodega o ubicación por ubicación lanzando querysets por cada una. Hacer una única agregación agrupada (`values("product_id", "warehouse_id", "warehouse_location_id").annotate(stock=Sum(...))`) sobre el ledger de movimientos, consultar metadatos de producto en 1 query ordenada por `(código, pk)` y construir los DataFrames en memoria una sola vez.
+
 ### Integración Frontend (monolito HTMX/Bootstrap)
 
-- Botón básico con `id="download_<modelo>"`; en variante avanzada, el botón abre el modal Bootstrap (`data-bs-toggle="modal"`) y el botón **dentro** del modal dispara la descarga (nunca mezclar ambos atributos).
-- Usar `<input type="date">` nativos (`YYYY-MM-DD`, formato aceptado por `DateField` de DRF) sin Django Form.
-- Leer los valores del DOM **antes** del `Swal.fire` de confirmación (no usar `preConfirm`).
-- Mostrar **siempre** un `Swal.fire` de carga (`Swal.showLoading()`) justo antes del `fetch()` — el modal de confirmación se cierra al confirmar y sin esto no queda feedback visual.
-- Descargar con `fetch()` nativo + `URL.createObjectURL(blob)` + `<a download>` + `URL.revokeObjectURL(url)` (sin `axios` ni librerías `file-download`).
-- Registrar delegación con `content.on(...)` y limpiar en `destroy(content)` (incluyendo `removeEventListener` de `show.bs.modal`). Parsear errores `400` con `r.json()` para mostrar validaciones reales.
+- **Cliente estándar reutilizable (`downloadExcelWithAlert` en `static/js/download-utils.js`):** centralizar `fetch(..., { credentials: "same-origin" })`, bloqueo anti doble clic (`triggerEl.dataset.downloading`), `Swal.fire` con `scrollbarPadding: false`, lectura de `Content-Disposition`, detección de redirección HTML por sesión vencida y parsing de errores DRF `400` en vez de duplicar lógica por template.
+- **Agrupación y modales de parámetros:** cuando existan 2+ descargas en una vista, agruparlas en un dropdown `Exportar ▾` en cabecera; usar modales HTMX `modal-lg` planos (sin tarjeta anidada) con accesos rápidos homologados (`Hoy`, `Ayer`, `Últimos 7 días`, `Últimos 30 días`, `Mes actual`, `Mes anterior`, y `Todo el historial` con confirmación de precaución), resumen en vivo e `<input type="date">` nativo (`YYYY-MM-DD`).
+- Registrar delegación con `content.on(...)` y limpiar en `destroy(content)` cuando haya botones directos fuera de modales HTMX.
 
 ---
 
@@ -275,9 +279,10 @@ class CatalogBulkUploadResult:
 ### Exportación
 - [ ] Export tabular usa `read_queryset` + `write_xlsx` de `main/utils/excel/` (`openpyxl` solo para layouts complejos con merges/logos/fórmulas).
 - [ ] Serializer hereda de `serializers.Serializer`, `create()` retorna `validated_data`, campo `<modelo>_file` retorna `io.BytesIO`.
-- [ ] `select_properties(...)` declarado para toda `queryable_property`; `Cast` si algún `output_field` difiere del SQL; `order_by(..., "pk")` determinista.
-- [ ] ViewSet bifurca en `get_serializer_class()`, responde `FileResponse(..., as_attachment=True, content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")`, `@extend_schema` con `format: binary`.
-- [ ] Todos los filtros visibles en pantalla declarados en el serializer y aplicados; permisos granulares re-validados dentro de la `@action`.
+- [ ] `select_properties(...)` declarado para toda `queryable_property`; `Cast` si algún `output_field` difiere del SQL; `order_by(..., "pk")` determinista; rangos de fecha con `local_day_bounds` (`__gte`/`__lt`, no `__date__gte/lte`); reportes multi-bodega agregados en `O(1)` queries.
+- [ ] ViewSet bifurca en `get_serializer_class()`, responde `FileResponse(..., as_attachment=True, content_type=XLSX_CONTENT_TYPE)`, `@extend_schema` con `format: binary`.
+- [ ] Todos los filtros visibles en pantalla declarados en el serializer y aplicados (incluyendo `all_data=True` si ofrece descarga histórica completa con advertencia en UI); permisos granulares re-validados dentro de la `@action`.
+- [ ] Frontend conectado mediante `downloadExcelWithAlert()` (anti doble clic, `scrollbarPadding: false`, detección HTML/DRF 400); descargas con parámetros en modal HTMX `modal-lg` plano con presets homologados.
 - [ ] En reportes financieros con totales redondeados: aplicar `round()` al valor antes de sumar ("round-then-sum").
 
 ### Carga masiva

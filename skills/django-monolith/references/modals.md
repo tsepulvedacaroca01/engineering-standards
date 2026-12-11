@@ -22,9 +22,10 @@ Click en trigger (hx-get + hx-target="#modal-container" + hx-swap="innerHTML")
 | `modal_body` | Cuerpo del modal |
 | `modal_footer` | Solo botones de acción positiva ("Cerrar" ya lo provee `modal_base.html` antes de este bloque — no duplicarlo) |
 
-### Loading y confirmación automáticos vía atributos
+### Loading, confirmación y prevención de encogimiento (`padding-right` en `body`)
 
-- **Loading automático:** todo elemento con `hx-target="#modal-container"` muestra el SweetAlert "Cargando..." sin configuración extra. Para personalizar el texto: `data-htmx-swal="Cargando productos..."`.
+- **Loading automático:** todo elemento con `hx-target="#modal-container"` muestra el SweetAlert "Cargando..." sin configuración extra (`data-htmx-swal="..."` para texto propio).
+- **Trampa SweetAlert2 + Bootstrap `ScrollBarHelper`:** todo `Swal.fire(...)` previo a abrir un modal Bootstrap **debe** configurar `scrollbarPadding: false` y cerrarse explícitamente (`Swal.close()`) **antes** de `modal.show()`. Si el modal Bootstrap se abre mientras SweetAlert mantiene `padding-right` en `body`, `ScrollBarHelper` lo captura como base y al cerrar deja `~15 px` extra permanentes por cada modal, encogiendo la página progresivamente. En `hidden.bs.modal`, cuando `document.querySelectorAll('.modal.show').length === 0`, limpiar `paddingRight`, `data-bs-padding-right`, `overflow` y `modal-open` en `document.body`.
 - **Confirmación antes de submit HTMX (`htmx:confirm`):** agregar atributos declarativos en el `<form hx-post="...">` para disparar un `Swal.fire` sin escribir JS propio:
 
 | Atributo | Default | Uso |
@@ -231,7 +232,13 @@ Para acciones repetibles (ej. subir adjuntos mientras se ve el listado):
 | Patrón | Cuándo usar |
 |---|---|
 | `<dl class="row mb-0">` | `modal-sm` / `modal-md`, 3–5 campos simples (`col-sm-5/7`, `col-sm-4/8`, `col-sm-3/9`) |
-| Layout enriquecido | `modal-lg` / `modal-xl`, grilla `.detail-cell`, secciones `.section-block` y/o `.status-timeline` |
+| Layout enriquecido | `modal-lg` / `modal-xl`, lienzo sutil (`.pdm-overlay`), cabecera con chip de código (`.dt-code-tag`), columna hero + meta pills (`col-lg-4`), grilla de tarjetas KPI clickeables + panel clave-valor (`col-lg-8`) y sección tabular inferior con sub-modales apilables |
+
+### Base visual para modales de detalle enriquecidos
+
+1. **Título en cabecera:** chip unificado `.dt-code-tag` cuando exista código + nombre principal legible (`flex-wrap`, `gap`).
+2. **Lienzo y jerarquía:** `.modal-content` con borde neutro y esquinas redondeadas; fondo interior sutil delimitado (`padding: 1.25rem`) con tarjetas blancas (`border-radius: 12px`, borde neutro) para costo/KPIs/paneles.
+3. **Interactividad apilable:** tarjetas KPI y tablas internas usan triggers HTMX (`.dt-code-tag.dt-code-tag--clickable` o `.stat-card-link` con tooltip) hacia `#modal-container` para navegar sin cerrar el contexto actual.
 
 ### Convenciones visuales y de queryset
 
@@ -239,7 +246,13 @@ Para acciones repetibles (ej. subir adjuntos mientras se ve el listado):
 - **Campos opcionales:** envolver con `{% if object.field %}` para no mostrar filas vacías.
 - **Imágenes y swatches:** usar clases globales `.modal-cover-img`, `.modal-gallery-img` y `.color-swatch` (solo `background` inline).
 - **RichTextField:** renderizar con `|safe` en sección propia bajo `<hr>`.
-- **Descargas desde `modal_footer`:** usar `fetch()` + `_showLoadingSwal()` + el helper global `_triggerDownload(blob, filename)` de `static/js/download-utils.js` (nunca redeclararlo inline).
+- **Descargas desde `modal_footer` o cabecera de listados (`downloadExcelWithAlert`):** centralizar todas las exportaciones `.xlsx` en un único helper JS (`downloadExcelWithAlert()` en `static/js/download-utils.js`) con bloqueo anti doble clic (`triggerEl.dataset.downloading`), confirmación opcional, spinner de carga con `scrollbarPadding: false`, extracción de nombre desde `Content-Disposition`, detección de respuestas HTML por sesión expirada y parseo de errores DRF HTTP `400`. Para PDFs u otros binarios puntuales usar `downloadDocumentWithAlert()` / `_triggerDownload()`.
+- **Modales HTMX de descargas masivas Excel (`modal-lg` plano, sin card anidada):** cuando una exportación requiera fecha de corte o rango de fechas, usar `modal-lg` con layout plano dentro de `modal-body` (evitar anidar una tarjeta `.card`/`.pdm-form-section` dentro de un modal ya acotado):
+  - **Presets rápidos homologados:**
+    - *Rango de fechas:* `Hoy`, `Ayer`, `Últimos 7 días`, `Últimos 30 días` (default), `Mes actual`, `Mes anterior`, y opcionalmente `Todo el historial` (con estilo de advertencia `.preset-btn--caution`).
+    - *Fecha de corte acumulada:* `Hoy (todo el inventario)` (default), `Ayer`, `Hace 7 días`, `Fin mes anterior`, `Fin año anterior`.
+  - **Modo completo con precaución (`all_data=true`):** al elegir exportar toda la historia, atenuar/deshabilitar los inputs de fecha, mostrar alerta inline advirtiendo peso y tiempo de generación, y exigir confirmación explícita antes de iniciar el `fetch`.
+  - **Resumen en vivo + inputs con ícono:** envolver cada `<input type="date">` en `.input-group` con ícono de calendario, validar rango (`started_at <= ends_at`) inline sin recargar página, y mostrar un bloque resumen actualizado en vivo indicando fechas y hojas incluidas en el Excel.
 - **Historial de estados (`Prefetch` obligatorio):** ordenar **descendente** (`-created_at`) para que `forloop.first` corresponda al estado actual (`.timeline-item--current`), con `select_related('status', 'created_by')` (ver [status-register.md](status-register.md)):
 
 ```python

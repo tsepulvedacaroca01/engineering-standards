@@ -396,9 +396,9 @@ table.on('xhr.dt', function () {
 - Después de cualquier acción AJAX, recargar preservando página y filtros: `table.DataTable().ajax.reload(null, false)`.
 - Fix global en `modules/base.css`: `button.btn-sm { font-size: 12px; }` para igualar el tamaño de `<button>` y `<a>`.
 
-### Menú dropdown `"⋮"` para 4+ acciones
+### Menú dropdown `"⋮"` para 4+ acciones y columna Código unificada
 
-Cuando una fila supera 3 botones de acción, dejar 1–2 acciones primarias visibles (ej. detalle y cambio de estado) y mover las secundarias a un dropdown Bootstrap con `.table-actions-dropdown` + `dropdown-menu-end`:
+Cuando una fila supera 3 botones de acción, dejar 1–2 acciones primarias visibles (ej. ficha y editar) y mover las secundarias a un dropdown Bootstrap con `.table-actions-dropdown` + `dropdown-menu-end`:
 
 ```python
 def render_more_actions_menu(self, obj) -> str:
@@ -406,10 +406,12 @@ def render_more_actions_menu(self, obj) -> str:
         <div class="dropdown d-inline-block table-actions-dropdown">
             <button
                 type="button"
-                class="btn btn-light btn-sm"
+                class="btn btn-light btn-sm table-actions-toggle"
                 data-bs-toggle="dropdown"
+                data-bs-popper-config='{{"strategy":"fixed"}}'
                 aria-expanded="false"
-                title="{_('Más acciones')}"
+                aria-label="{_('Más acciones')}"
+                data-tooltip-title="{_('Más acciones')}"
             >
                 <i class="fa-solid fa-ellipsis-vertical fa-fw"></i>
             </button>
@@ -421,42 +423,44 @@ def render_more_actions_menu(self, obj) -> str:
     '''
 ```
 
-- Usar `title="..."` nativo en el botón `"⋮"` (no combinar dos `data-bs-toggle` en un mismo elemento).
-- Cada ítem dentro del menú usa `class="dropdown-item"` con texto visible + ícono `fa-fw me-2`.
+- **Hermano directo obligatorio (Bootstrap 5.3):** `<button data-bs-toggle="dropdown">` debe preceder directamente a `<ul class="dropdown-menu">`; nunca envolver el botón en un `<span>` (rompe `SelectorEngine.next()`).
+- **Popper `strategy: "fixed"`:** usar `data-bs-popper-config='{"strategy":"fixed"}'` para que el menú no quede recortado dentro de `.table-responsive`. No aplicar `transform` ni `display: block` cerrado por CSS (ver [css-and-theming.md](css-and-theming.md)).
+- **Tooltip + cierre global con animación (`fade-in`/`fade-out`):** no combinar dos `data-bs-toggle` en el mismo botón — inicializar Tooltip vía `data-tooltip-title` y ocultar en `show.bs.dropdown`. Aplicar globalmente en `.dropdown-menu` la animación `fade-in`/`fade-out` por `opacity` (ver [css-and-theming.md](css-and-theming.md)), garantizando el cierre en fase captura al hacer clic en cualquier `.dropdown-item` (respetando `data-bs-auto-close="outside"` / `"false"` en selectores de columnas), al hacer clic fuera (aunque otro widget use `stopPropagation()`) o al presionar `Escape`.
+- **Menú agrupado de exportaciones en cabecera (`.header-export-dropdown`):** cuando un listado ofrece 2 o más reportes Excel, agruparlos bajo un único dropdown `Exportar ▾` en el `card-header` (`btn-outline-success dropdown-toggle`) con ítems que incluyan ícono, título y subtítulo descriptivo, enlazando acciones con parámetros a modales HTMX y reportes directos al cliente `downloadExcelWithAlert()`.
+- **Columna `actions` fija a la derecha (`position: sticky`):** etiquetar la columna `actions` con `className: 'dt-actions-col'` (y propagarlo a `thead tr.datatable-column-filter-row th:last-child` si aplica) con fondo opaco `!important` para que sea visible en pantallas estrechas; al abrir `"⋮"`, agregar `.dt-actions-col--open` (`z-index: 25`) en su `<td>` para que otras filas sticky no tapen el menú.
+- Cada ítem dentro del menú usa `class="dropdown-item"` con texto visible + ícono `fa-fw`.
+- **Columna Código homologada + modal al clic:** unificar visualmente los códigos mediante `.dt-code-tag` y un helper central (`render_code_tag(code, hx_get=..., modal_class=..., pk=..., tooltip=...)`) que emita `<button type="button" class="dt-code-tag dt-code-tag--clickable">` con tooltip cuando la entidad tenga modal de detalle autorizado, o `<span class="dt-code-tag">` en caso contrario.
+- **Chips informativos vs. clicables:** nunca aplicar `cursor: pointer` ni animaciones `:hover`/`:active` a chips `<span>` de solo lectura; acotar la interactividad a `button.<clase>, a.<clase>` para evitar falsos affordances de clic.
+- **Fila expandible server-side (`child row` HTMX lazy-load):** declarar `expand_row_url_name` en el `AjaxDatatableView` (inserta botón chevron `.dt-expand-btn` tras `id`) para cargar detalle enriquecido (`DetailView` + `.dt-expand-panel > .dt-expand-grid`) **solo bajo demanda** cuando el usuario expande una fila (`0` queries extra en el listado inicial), guardando el HTML en `tr.dataset.expandHtml` hasta el siguiente redibujado. Toda cascada JS entre `<select>` de filtro debe resolver índices por nombre (`api.column('<name>:name').index()`), nunca por posición numérica fija.
 
 ---
 
-## Recarga automática (polling) y `drawCallback`
+## Recarga automática (polling), scroll doble y `drawCallback`
 
-### Polling con `_startTableAutoReload`
+### Polling consciente de visibilidad y overlays
 
-Para listados cuyo estado cambia por terceros (órdenes, ventas, despachos), usar el helper de `load-tables.js` — salta ticks cuando `document.hidden` es verdadero, soporta múltiples tablas con un solo timer y no depende de Redis/Channels:
+Para listados cuyo estado cambia por terceros (órdenes, ventas, despachos), usar timers no solapados (`setTimeout`, ej. `120 s` por tabla en `WeakMap`) en vez de `setInterval` ciego:
+- Omitir y diferir la recarga cuando `document.hidden` sea verdadero o exista un overlay activo (`.modal.show`, `.dropdown-menu.show`, `.swal2-container`), y reanudar al recuperar visibilidad o cerrar el overlay (`visibilitychange`, `hidden.bs.modal`, `hidden.bs.dropdown`).
+- Verificar que la tabla siga montada en `document.body` antes de recargar.
 
-```javascript
-Object.assign(MyApp, {
-    'OrderListView': {
-        init: function (content) {
-            this._reloadTimerId = _startTableAutoReload(content, 60000);
-        },
-        destroy: function (content) {
-            clearInterval(this._reloadTimerId);
-        },
-    },
-});
-```
+### Scroll horizontal sincronizado (top + bottom) sin encogimiento
 
-### HTMX y tooltips en filas (`drawCallback`)
+Al usar barras de scroll superior e inferior (`jquery.doubleScroll`):
+- Montar el plugin sobre `.table-responsive` (no sobre `.dataTables_wrapper` interno) y garantizar que la barra superior quede inmediatamente antes de `.table-responsive` (debajo de `Buscar:`).
+- Usar `ResizeObserver` único por tabla, limpiar `style="width: ...px"` residual de DataTables 1.10 y medir `selfEl.scrollWidth` directo (sin fijar anchos en píxeles en la barra superior).
 
-DataTables reemplaza el `<tbody>` fuera del ciclo de HTMX y Bootstrap. `load-tables.js` configura globalmente `drawCallback` para que ambos funcionen en cada redibujado:
+### HTMX, formato numérico y tooltips en filas (`drawCallback` / `draw.dt`)
+
+DataTables reemplaza el `<tbody>` fuera del ciclo de HTMX y Bootstrap. `load-tables.js` / `draw.dt` (y el callback al abrir una fila expandida) deben procesar siempre:
 
 ```javascript
 drawCallback: function () {
+    const tableJquery = $(this);
     const body = this.api().table().body();
     htmx.process(body);
-    $(body).find('[data-bs-toggle="tooltip"]').each(function () {
-        const instance = bootstrap.Tooltip.getInstance(this);
-        if (instance) instance.dispose();
-        new bootstrap.Tooltip(this, { trigger: 'hover' });
-    });
+    if (typeof toLocalNumberTexts === 'function') toLocalNumberTexts(tableJquery);
+    loadToolTips(tableJquery);
 },
 ```
+
+- `loadToolTips(root)` debe hacer `dispose()` de instancias previas antes de recrear cada tooltip y registrar un único listener `click` para ocultarlo (evitando fugas de memoria y tooltips pegados).

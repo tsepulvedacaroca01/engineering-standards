@@ -36,7 +36,8 @@ static/vendor/               # Assets de terceros (NO modificar)
 
 - **Hex hardcodeados en botones/badges:** muchos temas compilan `.btn-success`, `.btn-outline-*`, `.badge-*` con hex literales dentro de `--bs-btn-bg` sin leer `var(--bs-*)`. Verificar con `grep -n "^\.btn-outline-warning {" -A 5 static/css/style.css`; si hay hex literal, agregar overrides de 2 reglas (normal + `:hover/:focus/:active`) en `brand.css`.
 - **SweetAlert2:** trae colores propios sin variables compartidas — sobreescribir `.swal2-confirm`, `.swal2-cancel`, `.swal2-deny` en `brand.css` (con `!important` documentado).
-- **Especificidad de tipografía del tema:** varios bundles JS fijan `body[data-typography="poppins"]` (`0,0,1,0`), que gana a `body { font-family: ... }` (`0,0,0,1`). Verificar siempre en el navegador con `getComputedStyle(document.body).fontFamily` y neutralizar el selector `[data-typography=...]` + `.tooltip`/`.popover` en `brand.css`.
+- **Especificidad de tipografía del tema y tipografía única en tablas:** varios bundles JS fijan `body[data-typography="poppins"]` (`0,0,1,0`), que gana a `body { font-family: ... }` (`0,0,0,1`). Neutralizar ese selector junto a `table.dataTable`, `.dataTables_wrapper`, controles de formulario, `.swal2-popup`, `.tooltip` y `.popover` en `brand.css`. Evitar mezclar fuentes monoespacio en códigos o montos dentro de la UI web: usar la fuente base + `font-variant-numeric: tabular-nums` para alinear dígitos.
+- **Íconos FontAwesome Solid en sidebar (`mm-active`):** algunos temas compilados (W3CRM/DexignZone) declaran `font-weight: 300` y `color: #fff` en `.deznav .metismenu > li.mm-active > a i`. Con FontAwesome 6 Free Solid (`fa-solid`) peso `300` oculta el ícono: forzar `font-weight: 900 !important` (y `400` en `.fa-regular`) en `brand.css` para estados expandido, colapsado y hover.
 - **Superficies separadas (`--nav-headbg` vs `--sidebar-bg`):** no unificar el fondo del logo con el fondo del menú si el menú tiene texto oscuro. Revisar siempre con `grep -n "var(--<nombre>)" static/css/style.css` qué selectores consumen una variable antes de cambiarla.
 - **Degradados:** aplicar `linear-gradient(...)` (entre color base y su `-shade`) siempre en el **contenedor más externo** que cubre el 100% del área visual y poner `background: transparent` en los hijos que antes pintaban color sólido, evitando costuras por recálculo de altura.
 - **Botones de acción en `.card-header`:** usar estilo neutro (`btn btn-sm btn-outline-secondary`) para acciones de barra superior (Descargar, Agregar, Sincronizar) evitando un "arcoíris" visual; mantener colores semánticos en botones de submit (`btn-primary`), acciones por fila de DataTable y modales.
@@ -46,15 +47,34 @@ static/vendor/               # Assets de terceros (NO modificar)
 ## Overrides globales obligatorios (`modules/base.css`)
 
 ```css
-/* Iguala el tamaño de <button class="btn-sm"> (UA stylesheet ~14px) al de <a class="btn-sm"> */
+/* Estabilidad horizontal DataTables (evita content-box de jquery.dataTables.min.css y encogimientos al redibujar) */
+table.dataTable {
+    width: 100% !important;
+    min-width: 100%;
+    box-sizing: border-box;
+}
+table.dataTable th,
+table.dataTable td {
+    box-sizing: border-box;
+}
+
+/* Botones de acciones (evita saltos de línea e iguala alto de <button class="btn-sm"> y <a class="btn-sm">) */
 button.btn-sm {
     font-size: 12px;
 }
-
-/* Evita que los botones de la columna actions (siempre última columna) se apilen en 2 líneas */
 table.dataTable tbody td:last-child {
     white-space: nowrap;
 }
+table.dataTable thead th.dt-actions-col,
+table.dataTable tbody td.dt-actions-col {
+    position: sticky;
+    right: 0;
+    white-space: nowrap;
+    border-left: 1px solid var(--brand-border);
+}
+table.dataTable thead th.dt-actions-col { z-index: 3; background-color: var(--brand-surface-subtle) !important; }
+table.dataTable tbody td.dt-actions-col { z-index: 2; background-color: var(--brand-surface) !important; }
+table.dataTable tbody td.dt-actions-col.dt-actions-col--open { z-index: 25; }
 
 /* Select2: asegura dropdown sobre modales Bootstrap (1055) y botón limpiar visible */
 .select2-container--open {
@@ -68,20 +88,31 @@ table.dataTable tbody td:last-child {
 .django-ckeditor-widget { display: block !important; }
 .django-ckeditor-widget textarea { display: none !important; }
 
-/* Animación suave para dropdown "⋮" en acciones de tabla */
-.table-actions-dropdown .dropdown-menu {
-    display: block;
-    visibility: hidden;
-    opacity: 0;
-    transform: translateY(-6px) scale(.98);
-    transition: opacity .15s ease, transform .15s ease, visibility .15s;
-    pointer-events: none;
+/* Animación fade-in/fade-out global para TODOS los .dropdown-menu Bootstrap:
+   - NUNCA usar display:block; visibility:hidden cuando está cerrado (infla .table-responsive y crea scroll fantasma).
+   - NUNCA usar transform CSS (pisa el translate3d inline de Popper con strategy:"fixed"); animar solo opacity.
+   - El handler JS global intercepta `hide.bs.dropdown` (`preventDefault` + clase `.is-closing` + `animationend`),
+     cierra al hacer clic fuera o presionar `Escape` y respeta `data-bs-auto-close="outside"` / `"false"` (ej. selector Columnas). */
+@keyframes bsDropdownIn {
+    from { opacity: 0; }
+    to   { opacity: 1; }
 }
-.table-actions-dropdown .dropdown-menu.show {
-    visibility: visible;
-    opacity: 1;
-    transform: translateY(0) scale(1);
-    pointer-events: auto;
+@keyframes bsDropdownOut {
+    from { opacity: 1; }
+    to   { opacity: 0; }
+}
+.dropdown-menu.show {
+    animation: bsDropdownIn .15s ease-out forwards;
+}
+.dropdown-menu.show.is-closing {
+    pointer-events: none;
+    animation: bsDropdownOut .13s ease-in forwards;
+}
+@media (prefers-reduced-motion: reduce) {
+    .dropdown-menu.show,
+    .dropdown-menu.show.is-closing {
+        animation: none;
+    }
 }
 
 /* Utilidades de modales de detalle */
