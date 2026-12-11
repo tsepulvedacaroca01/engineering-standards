@@ -20,7 +20,9 @@ Click en trigger (hx-get + hx-target="#modal-container" + hx-swap="innerHTML")
 | `modal_size` | `modal-sm`, `modal-lg`, `modal-xl`, `modal-xxl` |
 | `modal_title` | Contenido del `<h5>` del header |
 | `modal_body` | Cuerpo del modal |
-| `modal_footer` | Solo botones de acción positiva ("Cerrar" ya lo provee `modal_base.html` antes de este bloque — no duplicarlo) |
+| `modal_footer` | Solo botones de acción positiva ("Cerrar" ya lo provee `modal_base.html` antes de este bloque — no duplicarlo ni envolverlo en otra fila `w-100`) |
+
+- **Padding interior de parciales embebidos:** todo fragmento reutilizable de solo lectura (`read_only.html`, estados vacíos `<p class="...">`) que viva dentro de una tarjeta informativa sin padding propio (borde + header arriba) debe envolverse en un contenedor con padding (`padding: .85rem 1rem`), manteniendo `margin: 0` por defecto en el estado vacío del parcial y reservando `margin-top` solo cuando precede otro bloque hermano (dropzone o alertas).
 
 ### Loading, confirmación y prevención de encogimiento (`padding-right` en `body`)
 
