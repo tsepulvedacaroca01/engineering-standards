@@ -279,7 +279,8 @@ class CatalogBulkUploadResult:
 ### Exportación
 - [ ] Export tabular usa `read_queryset` + `write_xlsx` de `main/utils/excel/` (`openpyxl` solo para layouts complejos con merges/logos/fórmulas).
 - [ ] Serializer hereda de `serializers.Serializer`, `create()` retorna `validated_data`, campo `<modelo>_file` retorna `io.BytesIO`.
-- [ ] `select_properties(...)` declarado para toda `queryable_property`; `Cast` si algún `output_field` difiere del SQL; `order_by(..., "pk")` determinista; rangos de fecha con `local_day_bounds` (`__gte`/`__lt`, no `__date__gte/lte`); reportes multi-bodega agregados en `O(1)` queries.
+- [ ] `select_properties(...)` declarado para toda `queryable_property`; `Cast` si algún `output_field` difiere del SQL; `order_by(..., "pk")` determinista; rangos de fecha con `local_day_bounds` (`__gte`/`__lt`, no `__date__gte/lte`); `default=<callable>` por request para años/fechas (nunca evaluar `timezone.now().year` al importar); reportes multi-bodega o anuales agregados en `O(1)` queries planas + join en Polars (evitar N subqueries correlacionadas por fila).
+- [ ] En reportes tributarios/DTE, filtrar explícitamente documentos emitidos (`status_code=200`) y su tipo: sumar facturas (`33`), restar notas de crédito (`61`) y excluir guías (`52`) o documentos rechazados.
 - [ ] ViewSet bifurca en `get_serializer_class()`, responde `FileResponse(..., as_attachment=True, content_type=XLSX_CONTENT_TYPE)`, `@extend_schema` con `format: binary`.
 - [ ] Todos los filtros visibles en pantalla declarados en el serializer y aplicados (incluyendo `all_data=True` si ofrece descarga histórica completa con advertencia en UI); permisos granulares re-validados dentro de la `@action`.
 - [ ] Frontend conectado mediante `downloadExcelWithAlert()` (anti doble clic, `scrollbarPadding: false`, detección HTML/DRF 400); descargas con parámetros en modal HTMX `modal-lg` plano con presets homologados.

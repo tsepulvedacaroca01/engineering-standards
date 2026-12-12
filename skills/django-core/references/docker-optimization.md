@@ -195,6 +195,7 @@ CMD ["gunicorn", "main.wsgi:application", \
 - **Inicialización de BD y salud:** montar el **directorio** `./docker/dev/db-init:/docker-entrypoint-initdb.d`, añadir `shm_size: 256m` y `healthcheck` (`pg_isready`) en PostGIS, y depender con `condition: service_healthy`.
 - **Imágenes de BD:** usar `postgis/postgis:17-3.5` (con `platform: linux/amd64` si el equipo mezcla Apple Silicon y Linux x86_64).
 - **No medir rendimiento en `runserver` ni con `DEBUG=True`:** levanta el target de producción (`gunicorn`/`daphne` + `DEBUG=False`) para benchmarks o pruebas Locust.
+- **Limpieza obligatoria de Docker paralelo/temporal:** siempre que se construyan imágenes o levanten contenedores/redes/volúmenes paralelos a los del usuario (worktrees, ejecuciones aisladas de tests, builds de verificación o dry-runs), detenerlos y eliminarlos al concluir (`docker compose -p <proyecto-temp> down --rmi local -v` o `docker rm -f` + `docker rmi`) sin tocar los contenedores o imágenes principales del usuario.
 
 ### B. Producción en Cloud Run (GCP)
 - **BuildKit + caché remoto en Cloud Build:** habilitar `DOCKER_BUILDKIT=1`, usar `--cache-from` / `--cache-to type=registry,mode=max` sobre Artifact Registry y máquina `E2_HIGHCPU_8`. En builds multi-target (`runner`, `runner-worker`, `runner-browser`), incluir `--cache-from type=registry,ref=$_IMAGE_REPO:buildcache-runner` también en los targets secundarios para reutilizar `builder-python` y `system-base` cuando sus cachés propios estén fríos.
@@ -252,4 +253,5 @@ Diferencias clave respecto a Cloud Run cuando el despliegue vive en una VM / LXC
 - [ ] Imagen final basada en `slim`, sin `build-essential` ni headers `-dev`, corriendo como usuario no-root (`USER app`).
 - [ ] Herramientas pesadas (MJML/Node, Chromium/Playwright) aisladas en targets separados (`runner-worker`, `runner-browser`).
 - [ ] En Cloud Build: `--provenance=false` y caché de registry activo.
+- [ ] Imágenes, contenedores y volúmenes Docker temporales/paralelos (worktrees, tests aislados, dry-runs) eliminados al finalizar la tarea.
 - [ ] En Proxmox: rotación de logs (`max-size`/`max-file`), Postgres sin puerto público `0.0.0.0`, volumen nombrado `pgdata`, `shm_size` configurado y `migrate` fuera del `CMD`.

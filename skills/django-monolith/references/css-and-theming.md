@@ -131,6 +131,14 @@ select.form-select-sm + .select2-container--default .select2-selection--single {
     }
 }
 
+/* Tooltips Bootstrap multilínea: muchos temas fijan `white-space: nowrap` y recortan frases largas */
+.tooltip .tooltip-inner {
+    white-space: normal;
+    overflow-wrap: break-word;
+    max-width: min(320px, calc(100vw - 24px));
+    text-align: left;
+}
+
 /* Utilidades de modales de detalle */
 .modal-cover-img   { width: 100%; max-height: 200px; object-fit: cover; }
 .modal-gallery-img { width: 100px; height: 100px; object-fit: cover; }

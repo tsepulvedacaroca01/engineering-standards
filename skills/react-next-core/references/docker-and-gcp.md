@@ -202,3 +202,4 @@ En despliegues propios con Docker Compose (`docker-compose.proxmox.yml`):
   - `location /api` y `/ws` → `upstream django_upstream` (`app-django:8000`).
   - `location /static` y `/media` → servidos directo desde disco por Nginx.
 - Mantener la misma imagen multi-stage standalone (`CMD ["node", "apps/<app>/server.js"]`) y aislar ambos contenedores en una red Docker dedicada.
+- **Limpieza de Docker paralelo/temporal:** siempre que se creen imágenes, contenedores o volúmenes Docker paralelos a los del usuario (worktrees, corridas E2E/Jest aisladas, dry-runs), eliminarlos al finalizar la tarea (`docker compose -p <tmp> down --rmi local -v` o `docker rm -f` + `docker rmi`) sin tocar el entorno principal del usuario.

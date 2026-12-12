@@ -390,6 +390,10 @@ table.on('xhr.dt', function () {
 - `AjaxDatatableView.get_initial_queryset()` filtra `is_active=False` si `?filter=inactive`, si no `is_active=True`.
 - El template propaga el query param en `data-ajax-url`.
 
+> **Filtros mutables iniciales (`?status=...` desde el sidebar/KPs):** no fijar parámetros mutables como `?status=EAP` en `data-ajax-url` si `filter_queryset` los aplica incondicionalmente en cada petición AJAX (bloquea cambiar de KPI pill o "Limpiar filtros"). Pasar `data-initial-status` en el root, aplicar `api.column('status:name').search(initialStatus).draw()` en `initComplete` y limpiar `?status=` vía `window.history.replaceState` al cambiar/limpiar filtros.
+
+> **Extracción de texto de código en JS (`_plainCode`):** cuando la columna código agrupa `.dt-code-tag` junto a badges secundarios (ej. chip `OC`), leer `container.find('.dt-code-tag').first().text().trim()` en vez de `$(html).text().trim()` para no contaminar confirmaciones ni endpoints.
+
 ### Toggle activo/inactivo
 
 - Si el modelo tiene estados protegidos (`is_system=True`), validar en el servidor antes de desactivar devolviendo HTTP 400 y renderizar el botón `<button disabled>` con tooltip explicativo.

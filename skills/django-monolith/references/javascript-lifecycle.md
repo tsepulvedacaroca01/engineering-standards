@@ -320,6 +320,12 @@ function _getCsrfToken() {
 }
 ```
 
+### 4. Tooltips en `container: 'body'`, `json_script` y refrescos HTMX serializados
+
+- **Tooltips (`loadToolTips` / `_initTooltips`):** inicializar siempre con `container: 'body'`, `boundary: document.body` y `preventOverflow` (`padding: 10`), ocultando/eliminando tooltips huérfanos en scroll de contenedores, `htmx:beforeRequest` y `hide.bs.modal` (además del `white-space: normal` en CSS).
+- **Datos desde template a JS (`json_script`):** prohibido inyectar JSON en `<script>` inline con `|safe`; usar `{{ data|json_script:"dom-id" }}` y `JSON.parse(document.getElementById('dom-id').textContent)`.
+- **Drawers / listados HTMX con refrescos frecuentes (carrito, badges):** usar un contador monótono (`++_refreshSeq`) para descartar respuestas fuera de orden, preservar `scrollTop` del contenedor antes del swap y actualizar badges/controles hermanos in-place sin recargar grillas completas.
+
 ---
 
 ## Inputs de fecha y `moment.js` (NO global)

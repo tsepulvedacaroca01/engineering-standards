@@ -8,7 +8,7 @@
 - **Guarda de BD local (`pytest_sessionstart`):** el `conftest.py` raíz aborta si `DB_DEFAULT_HOST` apunta a un host remoto (solo permite `localhost`, `127.0.0.1`, `::1` o contenedor Postgres local del compose; override explícito `PYTEST_ALLOW_REMOTE_DB=1`).
 - **Guarda de red (`main/utils/tests/network_guard.py`):** bloquea al instante cualquier conexión DNS/socket fuera de loopback y red de compose (`PYTEST_ALLOW_NETWORK=1` solo a propósito). Si un test tropieza con la guarda, falta mockear el cliente en el borde — nunca desactivar la guarda.
 - **Todo test que toque la base lleva `@pytest.mark.django_db`:** sin esa marca en ningún test de la corrida, las fixtures de sesión `autouse` pueden escribir en la base de desarrollo. Para tests puros sin ORM, correr con `pytest --noconftest <archivos>`.
-- **Tests en `git worktree`:** nunca ejecutar `docker compose run` desde la carpeta de un worktree (recrea el contenedor Postgres y pierde el volumen de datos de dev); correr desde el árbol principal con `--no-deps -v /ruta/worktree:/app`.
+- **Tests en `git worktree` y Docker temporal:** nunca ejecutar `docker compose run` desde la carpeta de un worktree (recrea el contenedor Postgres y pierde el volumen de datos de dev); correr desde el árbol principal con `--no-deps -v /ruta/worktree:/app`. Si por cualquier motivo se levantan o construyen imágenes/contenedores/volúmenes Docker paralelos a los del usuario, detenerlos y eliminarlos al terminar (`docker compose -p <proyecto-temp> down --rmi local -v` o `docker rm -f` + `docker rmi`) para no acumular disco.
 
 ---
 
@@ -45,6 +45,7 @@ Definidos en `conftest.py` raíz / `main/utils/tests/fixtures.py`:
 - **`conftest.py` por app:** registrar factories propias y cross-app (incluida `UserFactory` si se usa `login` o `request_factory`) con `pytest_factoryboy.register(...)`; nunca importar factories directo en los tests ni crear datos globales en `conftest.py`.
 - **`database_sync_to_async` (Channels):** parchear `channels.db.close_old_connections` para evitar `InterfaceError: connection already closed` dentro de la transacción del test.
 - **Ids estables con `pytest -n` (xdist):** pasar `pytest.param(..., id="nombre-estable")` cuando un parámetro tiene `repr` no determinista (bytes de zip con timestamp, UUIDs, sets).
+- **Respuestas `FileResponse` bajo `GlobalRequestMiddleware`:** en tests que llamen endpoints streaming (`FileResponse`), consumir el stream (`b"".join(response.streaming_content)`); si no se consume, `streaming_content_wrapper` no termina y no ejecuta `global_request.reset()`, dejando en memoria el usuario de ese test para tests posteriores tras el rollback (`ForeignKeyViolation` en `created_by_id`).
 
 ---
 
