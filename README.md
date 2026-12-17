@@ -1,15 +1,15 @@
 # engineering-standards
 
-Fuente única de verdad con las convenciones de arquitectura, patrones técnicos y estándares de ingeniería **Backend (Django + Go)**, **Arquitectura Híbrida/Migración** y **Frontend (Nx + Next.js + React + MUI)** para desarrollo asistido por agentes de IA (**Codex, Gemini/Antigravity, Claude Code, Cursor** y cualquier agente compatible con Agent Skills).
+Fuente única de verdad con las convenciones de arquitectura, patrones técnicos y estándares de ingeniería **Backend (Django + Go)**, **Arquitectura Híbrida/Migración**, **Frontend (Nx + Next.js + React + MUI)** y **Mobile (Flutter + Dart 3)** para desarrollo asistido por agentes de IA (**Codex, Gemini/Antigravity, Claude Code, Cursor** y cualquier agente compatible con Agent Skills).
 
 **Principios centrales:**
 1. **Arquitectura compartida en un solo repo:** las convenciones técnicas viven únicamente aquí en forma de skills con carga progresiva (`references/`).
 2. **Negocio propio por proyecto:** el modelo de negocio, los flujos de dominio y la operación viven en el `docs/` de cada repositorio.
-3. **Cross-stack sin fricción:** al instalarse globalmente, cualquier desarrollador o agente trabajando en Django puede activar `go-core`/`django-go-hybrid` o `react-next-core`/`react-mui-ui` al tocar servicios Go o el frontend hermano (y viceversa).
+3. **Cross-stack sin fricción:** al instalarse globalmente, cualquier desarrollador o agente trabajando en Django puede activar `go-core`/`django-go-hybrid`, `react-next-core`/`react-mui-ui` o `flutter-core`/`flutter-ui` al tocar servicios Go, el frontend web o la app móvil hermana (y viceversa).
 
 ---
 
-## Skills incluidas (12 skills)
+## Skills incluidas (15 skills)
 
 ### Backend — Django
 
@@ -36,6 +36,14 @@ Fuente única de verdad con las convenciones de arquitectura, patrones técnicos
 | [`react-mui-ui`](skills/react-mui-ui/SKILL.md) | **Aditivo (UI/UX)** | MUI v9, dark mode WCAG (`check:colors`), `AdvancedTable` + `TableFilterBar` + `FilterDrawer`, modales/drawers globales, suite de inputs Formik+MUI + `useAutosave`, `DetailLayout`, visores lazy de documentos (PDF/DOCX/Excel), protocolo `ux-review` (Playwright 4-matrix), `<PermissionGate>` y tours guiados. |
 | [`react-library`](skills/react-library/SKILL.md) | **Aditivo (Librería)** | Librerías compartidas React/TS/MUI estilo `react-general-utils` (monorepo `pnpm`, `tsup` ESM+CJS+`.d.ts`, subpath exports sin barrels, `typesVersions`, `peerDependencies`, GitHub Packages con `ignore-scripts=true` y dry-run en consumidores). |
 
+### Mobile — Flutter + Dart 3
+
+| Skill | Perfil | Cuándo se usa |
+|---|---|---|
+| [`flutter-core`](skills/flutter-core/SKILL.md) | **Obligatorio** | Todas las apps Flutter: estructura `lib/` y estilo Dart, `flutter_bloc` + `bloc_concurrency`, `ClientBloc` con mixins, `FetchStatus` + `cacheDuration` con recuperación pasiva, `dio` + refresh single-flight, login multi-tenant, `QueryFields`, Android 11+/isolates, tests en 5 capas (incluidos goldens `alchemist`), profiling y bootstrap. |
+| [`flutter-ui`](skills/flutter-ui/SKILL.md) | **Aditivo (UI/UX)** | Material 3 y dark mode seguro (`applyShimmer` con `surfaceContainerHigh`/`Highest`), `AppShell` + `SafeArea`, listas paginadas (`InfiniteScroll`, filtros, grupos colapsables, `.loading()`), formularios `flutter_form_builder`, `animations`, tours `showcaseview` (`PageTourMixin`), `HtmlText`, cámara/lector físico IME y `GoogleMap` en 3 capas. |
+| [`flutter-library`](skills/flutter-library/SKILL.md) | **Aditivo (Librería)** | Librerías compartidas Dart/Flutter en Dart Pub Workspaces (separación Dart puro vs Flutter UI, inversión de dependencias `TokenStore`/`BaseUrlProvider`, entrypoints granulares en `lib/` + `lib/src/`, `@Deprecated` + SemVer, tests aislados y dry-run en apps consumidoras). |
+
 ### Utilitarias transversales
 
 | Skill | Perfil | Cuándo se usa |
@@ -47,7 +55,7 @@ Fuente única de verdad con las convenciones de arquitectura, patrones técnicos
 
 ## Instalación y sincronización en equipo
 
-Cuando se actualiza este repositorio, **todos los proyectos (Django, Go y React) absorben el cambio sin duplicar docs ni abrir PRs de sincronización**.
+Cuando se actualiza este repositorio, **todos los proyectos (Django, Go, React y Flutter) absorben el cambio sin duplicar docs ni abrir PRs de sincronización**.
 
 ### Opción A — Clon Git + symlinks (recomendada, cero dependencia de Node)
 
@@ -104,6 +112,8 @@ Cada proyecto puede integrar `scripts/check_standards_sync.py` en `.pre-commit-c
 | Librería Django compartida | `django-core` *(estilo/git/deps)*, `django-library` |
 | Frontend Nx + Next.js + MUI | `react-next-core`, `react-mui-ui` |
 | Librería React/TS compartida | `react-next-core` *(estilo/git/testing)*, `react-library` |
+| App móvil Flutter + BLoC | `flutter-core`, `flutter-ui` |
+| Librería Dart/Flutter compartida | `flutter-core` *(estilo/git/testing)*, `flutter-library` |
 
 ---
 

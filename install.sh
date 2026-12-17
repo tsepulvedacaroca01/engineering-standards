@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Instala y enlaza todas las skills de engineering-standards para uso multi-agente
 # (Codex, Gemini/Antigravity, Claude Code, Cursor y cualquier agente compatible)
-# desde una única fuente de verdad (Django + React/Next.js + Utilitarias).
+# desde una única fuente de verdad (Django + Go + React/Next.js + Flutter + Utilitarias).
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

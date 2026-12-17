@@ -10,7 +10,7 @@ Cada vez que un agente carga una skill o referencia consume ventana de contexto.
 
 ### Regla de los 2 proyectos (criterio de admisión)
 Algo **SÍ entra** en `engineering-standards` si cumple al menos uno de estos criterios:
-- Aplica a **≥ 2 proyectos** del equipo (Django, Go o React), **o**
+- Aplica a **≥ 2 proyectos** del equipo (Django, Go, React o Flutter), **o**
 - Es una decisión arquitectónica oficial que todo proyecto nuevo debe seguir desde el día 1.
 
 Algo **NO entra** en `engineering-standards` (debe vivir en el `docs/` del proyecto):
@@ -53,7 +53,7 @@ Este repositorio es **público**. Antes de hacer `git push` o aprobar un PR, ver
 
 1. **Rama + PR único** en `engineering-standards` (siguiendo la convención de commits `[ADD]`/`[UPDATE]`/`[FIX]`/`[DOCS]` y PR en español).
 2. **Revisar impacto cruzado:**
-   - ¿El cambio contradice alguna otra referencia dentro de `django-core`, `django-api-saas`, `django-monolith`, `go-core`, `go-backend-patterns`, `django-go-hybrid` o `react-*`? Si sí, actualizar ambos en el mismo PR.
+   - ¿El cambio contradice alguna otra referencia dentro de `django-core`, `django-api-saas`, `django-monolith`, `go-core`, `go-backend-patterns`, `django-go-hybrid`, `react-*` o `flutter-*`? Si sí, actualizar ambos en el mismo PR.
    - ¿Requiere pasos de migración en repos existentes? Si sí, añadir sección breve de migración (como `excel-migration-polars.md`).
    - ¿Actualizaste una skill nueva? Verificar que `./install.sh --check` pase y que `README.md` la liste.
 3. **Subir `VERSION`** (semver: `PATCH` correcciones/clarificaciones, `MINOR` nuevas referencias/patrones compatibles, `MAJOR` cambio de estándar que requiere migración).
@@ -71,6 +71,6 @@ Este repositorio es **público**. Antes de hacer `git push` o aprobar un PR, ver
 
 Una vez por trimestre:
 1. Revisar `references/` más grandes (> 400 líneas) y dividir o resumir si acumularon detalles obsoletos.
-2. Verificar versiones objetivo (`Python`, `Django`, `DRF`, `Ruff`, techo de `django-general-utils`, `Go`, `pgx`, `Next.js/React/MUI`).
+2. Verificar versiones objetivo (`Python`, `Django`, `DRF`, `Ruff`, techo de `django-general-utils`, `Go`, `pgx`, `Next.js/React/MUI`, `Flutter/Dart`, `flutter_bloc`, `dio`, `alchemist`).
 3. Retirar guías de migración cuando todos los proyectos activos hayan completado la transición.
 4. Confirmar que el repo sigue 100% libre de referencias privadas y con `./install.sh --check` en verde.
