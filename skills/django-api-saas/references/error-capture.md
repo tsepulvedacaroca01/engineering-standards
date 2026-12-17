@@ -1,6 +1,6 @@
 # Captura Centralizada de Errores Multi-Cliente
 
-Patrón para centralizar errores técnicos de backend (Django/workers/jobs), frontend web (SPA) y
+Patrón para centralizar errores técnicos de backend (Django/workers/jobs y servicios Go), frontend web (SPA) y
 clientes auxiliares (extensión de navegador/móvil) dentro del mismo módulo interno de alertas
 operativas (`ops_alerts`), sin bloquear al usuario ni perder eventos en transacciones revertidas.
 
@@ -9,17 +9,16 @@ operativas (`ops_alerts`), sin bloquear al usuario ni perder eventos en transacc
 ## 1. Arquitectura de un solo embudo
 
 ```text
-Backend (API, panel, workers, jobs)      Frontend (SPA)               Extensión / Móvil
-got_request_exception + log ERROR        error / unhandledrejection   error / unhandledrejection
- │ huella + tope 1/min por instancia     ErrorBoundary / HTTP 5xx          │ X-Error-Report-Token
- │ evento saneado EN MEMORIA                    │ JWT o anónimo            │
- ▼                                              ▼                          ▼
- Cola asíncrona ◄──── POST /api/v1/ops-alerts/client-errors/ (valida, sanea, 202)
- (ej. Cloud Tasks, región cercana)
+Backend Django (API, panel, jobs)   Backend Go (HTTP/WS/worker)       Frontend / Extensión
+got_request_exception + log ERROR    recover() + Reporter (canal 64)   error / unhandledrejection / 5xx
+ │ huella + tope 1/min por instancia  │ huella + 1/min + HMAC + OIDC    │ JWT / X-Error-Report-Token
+ │ evento saneado EN MEMORIA          │                                  ▼
+ ▼                                    │                     POST /api/v1/ops-alerts/client-errors/
+ Cola asíncrona (Cloud Tasks) ◄───────┘ (o HTTP POST firmado directo al worker en dev/Proxmox)
  ▼
- Worker view firmado HMAC  (idempotente por event_id)
+Worker view firmado HMAC (`ops_alerts/error-events/record/`, idempotente por `event_id`)
  ▼
- report_event ─► OperationalAlert (incidente) + AlertEvent (ocurrencia) ─► correo / resumen / panel
+report_event ─► OperationalAlert (incidente) + AlertEvent (ocurrencia) ─► correo / resumen / panel
 ```
 
 ### Regla crítica: nunca escribir en BD dentro del request que falla
@@ -91,6 +90,18 @@ anónimos) y responde **202 sin cuerpo** (encola el lote en una sola tarea).
 
 ---
 
+## 3.bis Captura desde servicios satélite en Go (`Backend Go`)
+
+Cuando la plataforma opera servicios Go satélite (gateway WebSocket, workers o APIs), sus panics y fallos internos graves ingresan al **mismo embudo** bajo `origin = "Backend Go"` (slug `go`, gravedad inicial **Alta** y escalada por volumen igual que `Backend Django`), evitando crear tablas o paneles paralelos:
+
+- **Transporte sin dependencias circulares:** Go no escribe directo en `OperationalAlert`/`AlertEvent` ni pasa por el endpoint de navegador. Construye el sobre en memoria (`internal/platform/opsalerts/`), aplica sanitización defensiva, deduce huella sin número de línea (`backend_fingerprint`), deduplica `1/min` en memoria, imprime respaldo JSON `ops_alerts_event` en `slog` y envía `POST` asíncrono con timeout corto (`<= 2 s`) directo al worker endpoint firmado (`ops_alerts/error-events/record/`).
+- **Autenticación y firma HMAC:**
+  - En Cloud Run (worker privado `--no-allow-unauthenticated`), el transporte Go solicita un token OIDC al Metadata Server (`audience` = URL base del worker) con caché corta.
+  - La firma del lote replica exactamente `django.utils.crypto.salted_hmac("ops_alerts.error_events", f"{issued_at}:{canonical_json}", secret=SECRET_KEY)` usando JSON canónico (`sort_keys=True`, separadores `(",", ":")` y `ensure_ascii=True` con escape `\uXXXX` para caracteres no-ASCII).
+- **Kill-switch compartido:** respeta `OPS_ERROR_CAPTURE_ENABLED` vía Secret Manager sin desplegar código.
+
+---
+
 ## 4. Worker firmado con HMAC, modelo de datos y concurrencia
 
 ### Seguridad del worker (`ops_alerts/error-events/record/`)
@@ -106,7 +117,7 @@ anónimos) y responde **202 sin cuerpo** (encola el lote en una sola tarea).
 
 ### Modelo de datos (`public`, sin tenant obligatorio)
 
-- **`OperationalAlert` (incidente):** agrupado por clave `err:<origen>[:anon]:<huella>`. Registra
+- **`OperationalAlert` (incidente):** agrupado por clave `err:<origen>[:anon]:<huella>`. Orígenes soportados: `Backend Django` (`backend`), `Backend Go` (`go`), `Front React` (`front`) y `Extensión Plasmo` (`extension`). Registra
   `origin`, `tenant_schema`/`tenant_name`, `exception_type`, `release`, `environment`,
   `users_affected`, `tenants_affected`, estado (`Abierta`, `Reconocida`, `Resuelta`, `Ignorada` —
   esta última sigue contando pero nunca notifica ni se reabre).
