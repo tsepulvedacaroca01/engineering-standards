@@ -48,6 +48,10 @@ rehacer revisiones con el cliente:
   su bloque para que no bloquee entregas anteriores.
 - **Respetar dependencias de datos:** vistas o paneles que consumen tablas derivadas o snapshots van
   después de crear dichas tablas y ejecutar su carga histórica.
+- **Extracciones híbridas Django + Go o migraciones Django → Go:** seguir el playbook de 6 fases de
+  `django-go-hybrid`: (1) exigir **baseline medido** (RAM/latencia/SQL) antes de abrir etapa de código,
+  (2) construir contratos compartidos (auth/tenant/esquema) + oráculos de paridad antes de mover tráfico,
+  y (3) ejecutar *cutover* reversible por balanceador o cola sin migraciones destructivas de esquema.
 
 ---
 

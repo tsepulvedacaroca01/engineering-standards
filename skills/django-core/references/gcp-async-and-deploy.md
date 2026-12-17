@@ -159,6 +159,7 @@ def sync_entity_by_code(request):
   - Servicios/jobs que llaman a proveedores con whitelist de IP (ej. Brevo): `--network=default --subnet=default --vpc-egress=all-traffic` tras un Cloud NAT con IP estática reservada.
   - Jobs que necesitan IP dinámica (ej. reputación WAF/reCAPTCHA): `private-ranges-only`.
 - **Ventanas sin solape:** escalonar scrapers, syncs de tablas derivadas, precalentado y purgas para que no compitan por CPU de Cloud SQL ni por presupuesto de portales externos.
+- **Descarga selectiva a Go (arquitectura híbrida):** si las colas Cloud Tasks están dominadas por espera I/O externa (`10–30 s` por request) o un Cloud Run Job excede `2–4 GiB` de RAM por estructuras Python en memoria (ETL CSV/ZIP, tablas derivadas), evaluar derivar esa cola o job específico a un worker/CLI en Go (`~25 MB`, `pgxpool` acotado) manteniendo a Django como dueño único de migraciones — ver skills `django-go-hybrid` y `go-core`.
 
 ---
 

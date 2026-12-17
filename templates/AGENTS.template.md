@@ -4,11 +4,11 @@
 
 ## 1. Perfiles de arquitectura activos
 
-Este proyecto sigue las convenciones centralizadas de **`django-standards`**:
+Este proyecto sigue las convenciones centralizadas de **`engineering-standards`**:
 - **Obligatorio:** `django-core`
-- **Perfil:** `django-api-saas` *(o `django-monolith` — dejar solo los que correspondan)*
+- **Perfil:** `django-api-saas` *(o `django-monolith`; agregar `django-go-hybrid` + `go-core` si existen servicios Go híbridos)*
 
-> Si falta alguna skill en tu máquina, instala/actualiza `django-standards` una sola vez (`./install.sh` o `django-standards-sync`).
+> Si falta alguna skill en tu máquina, instala/actualiza `engineering-standards` una sola vez (`./install.sh` o `engineering-standards-sync`).
 
 ## 2. Identidad del proyecto
 

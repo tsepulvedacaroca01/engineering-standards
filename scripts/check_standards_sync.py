@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verifica que el desarrollador tenga instaladas y al día las skills de django-standards.
+"""Verifica que el desarrollador tenga instaladas y al día las skills de engineering-standards.
 
 Pensado para ejecutarse en pre-commit o en un hook SessionStart de Claude/Antigravity.
 Nunca bloquea offline ni falla por falta de red: solo avisa por stderr si faltan
@@ -119,13 +119,13 @@ def main() -> int:
 
     if missing:
         print(
-            "\n⚠️  Faltan skills compartidas de django-standards: "
+            "\n⚠️  Faltan skills compartidas de engineering-standards: "
             + ", ".join(missing),
             file=sys.stderr,
         )
         print(
             "   Instálalas una sola vez con `./install.sh` desde el repo "
-            "django-standards (o `npx skills add <org>/django-standards -g -y`).\n",
+            "engineering-standards (o `npx skills add <org>/engineering-standards -g -y`).\n",
             file=sys.stderr,
         )
 

@@ -270,3 +270,5 @@ Una `queryable_property` costosa no suma queries (no aparece como N+1): suma tie
 3. Aplicar fix + escribir test de regresión `TestQueryCount` (1 fila vs N filas).
 4. Reiniciar Gunicorn/Daphne (`DEBUG=False`) y validar bajo concurrencia con Locust.
 5. Reportar antes/después con cifras concretas (queries, p50, p95, máx, RPS, % errores).
+
+> **Cuándo evaluar Go híbrido:** si tras agotar la optimización SQL/ORM (`EXPLAIN ANALYZE`, índices, `TENANT_LIMIT_SET_CALLS`) el cuello de botella sigue siendo memoria RAM de Python en jobs ETL, saturación de workers por espera I/O externa o serialización/concurrencia HTTP/WebSocket, consultar la skill `django-go-hybrid` antes de escalar instancias verticalmente.

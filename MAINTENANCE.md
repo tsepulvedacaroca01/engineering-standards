@@ -1,4 +1,4 @@
-# Guía de Mantención y Gobernanza de `django-standards`
+# Guía de Mantención y Gobernanza de `engineering-standards`
 
 > **Propósito:** mantener este repositorio **útil, preciso, seguro para GitHub público y liviano en tokens**. Un estándar inflado con excepciones particulares deja de ser estándar y degrada a los agentes de IA.
 
@@ -9,11 +9,11 @@
 Cada vez que un agente carga una skill o referencia consume ventana de contexto. Por eso aplicamos 4 reglas estrictas:
 
 ### Regla de los 2 proyectos (criterio de admisión)
-Algo **SÍ entra** en `django-standards` si cumple al menos uno de estos criterios:
-- Aplica a **≥ 2 proyectos** Django del equipo, **o**
+Algo **SÍ entra** en `engineering-standards` si cumple al menos uno de estos criterios:
+- Aplica a **≥ 2 proyectos** del equipo (Django, Go o React), **o**
 - Es una decisión arquitectónica oficial que todo proyecto nuevo debe seguir desde el día 1.
 
-Algo **NO entra** en `django-standards` (debe vivir en el `docs/` del proyecto):
+Algo **NO entra** en `engineering-standards` (debe vivir en el `docs/` del proyecto):
 - Reglas de negocio, nombres de clientes, modelos concretos de un dominio, integraciones de un solo cliente (ej. un ERP específico o portal puntual).
 - Deuda técnica temporal o bugs de un repo específico (va en `<proyecto>/docs/debt.md`).
 - Runbooks fechados, planes de release, incidencias históricas o bitácoras de una sesión.
@@ -51,15 +51,15 @@ Este repositorio es **público**. Antes de hacer `git push` o aprobar un PR, ver
 
 ## 3. Cómo Proponer y Propagar un Cambio en el Equipo
 
-1. **Rama + PR único** en `django-standards` (siguiendo la convención de commits `[ADD]`/`[UPDATE]`/`[FIX]`/`[DOCS]` y PR en español).
+1. **Rama + PR único** en `engineering-standards` (siguiendo la convención de commits `[ADD]`/`[UPDATE]`/`[FIX]`/`[DOCS]` y PR en español).
 2. **Revisar impacto cruzado:**
-   - ¿El cambio contradice alguna otra referencia dentro de `django-core`, `django-api-saas` o `django-monolith`? Si sí, actualizar ambos en el mismo PR.
+   - ¿El cambio contradice alguna otra referencia dentro de `django-core`, `django-api-saas`, `django-monolith`, `go-core`, `go-backend-patterns`, `django-go-hybrid` o `react-*`? Si sí, actualizar ambos en el mismo PR.
    - ¿Requiere pasos de migración en repos existentes? Si sí, añadir sección breve de migración (como `excel-migration-polars.md`).
    - ¿Actualizaste una skill nueva? Verificar que `./install.sh --check` pase y que `README.md` la liste.
 3. **Subir `VERSION`** (semver: `PATCH` correcciones/clarificaciones, `MINOR` nuevas referencias/patrones compatibles, `MAJOR` cambio de estándar que requiere migración).
 4. **Propagación al equipo:** tras mergear a `main`, cada dev ejecuta:
    ```bash
-   django-standards-sync
+   engineering-standards-sync
    # o si instaló vía CLI:
    npx skills update
    ```
@@ -71,6 +71,6 @@ Este repositorio es **público**. Antes de hacer `git push` o aprobar un PR, ver
 
 Una vez por trimestre:
 1. Revisar `references/` más grandes (> 400 líneas) y dividir o resumir si acumularon detalles obsoletos.
-2. Verificar versiones objetivo (`Python`, `Django`, `DRF`, `Ruff`, techo de `django-general-utils`).
+2. Verificar versiones objetivo (`Python`, `Django`, `DRF`, `Ruff`, techo de `django-general-utils`, `Go`, `pgx`, `Next.js/React/MUI`).
 3. Retirar guías de migración cuando todos los proyectos activos hayan completado la transición.
 4. Confirmar que el repo sigue 100% libre de referencias privadas y con `./install.sh --check` en verde.

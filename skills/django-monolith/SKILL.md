@@ -25,6 +25,7 @@ Guía unificada de arquitectura para aplicaciones monolíticas Django renderizad
 8. **Dropzone múltiple con contenedor vacío:** declarar `<div class="dz-zone dz-zone--multi"></div>` vacío y definir el mensaje en `dictDefaultMessage` desde JS — nunca poner un div hijo `.dz-zone__message` dentro del contenedor (intercepta clics).
 9. **Utilidad compartida de descarga:** `_triggerDownload` vive una sola vez en `static/js/download-utils.js` (cargado globalmente) — nunca redeclararla dentro de módulos individuales.
 10. **FK y M2M siempre con Select2 AJAX:** ningún `ModelForm` renderiza un `<select>` estático con el queryset completo en memoria; todo Select2 AJAX debe reenviar `page: params.page || 1`.
+11. **Descarga híbrida selectiva a Go:** el monolito HTMX + Gunicorn WSGI se mantiene en Django. Si una exportación masiva (`>50–100k` filas), proxy I/O lento o job histórico llega a saturar workers síncronos de Gunicorn o la memoria del job, evaluar extraer únicamente ese worker/sidecar a Go activando `django-go-hybrid`.
 
 ---
 

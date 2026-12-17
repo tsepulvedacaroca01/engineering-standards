@@ -248,6 +248,7 @@ Configurar el channel layer mediante variable de entorno opcional (`REDIS_WEBSOC
 |---|---|---|---|
 | Sin Redis (local, CI, tráfico bajo) | `channels.layers.InMemoryChannelLayer` | Desarrollo local, CI y despliegues de una instancia | `group_send` solo entrega dentro del **mismo proceso**. Con múltiples réplicas (ej. Cloud Run `--max-instances > 1`), un `save()` en la instancia A no llega a clientes conectados en la instancia B |
 | Con Redis | `channels_redis.pubsub.RedisPubSubChannelLayer` | Producción multi-réplica que exige tiempo real garantizado | Costo de instancia Redis/Memorystore y requisito estricto de serialización `msgpack` (`to_json_safe`) |
+| **Gateway Go + Postgres `LISTEN/NOTIFY`** | Servicio `cmd/ws` en Go (`coder/websocket`) | Producción multi-réplica **sin Redis** o cuando sockets largos saturan concurrencia de Daphne | Requiere mantener componente Go y emitir `pg_notify` en `transaction.on_commit()` (`payload <= 8 KB`); ver `django-go-hybrid` y `go-backend-patterns` |
 
 Si el tráfico no justifica Redis y se requiere consistencia estricta, fijar `--min-instances=1 --max-instances=1`
 en el servicio; de lo contrario, documentar la intermitencia como tradeoff aceptado y reactivar

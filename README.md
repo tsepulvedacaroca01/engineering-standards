@@ -1,15 +1,15 @@
 # engineering-standards
 
-Fuente única de verdad con las convenciones de arquitectura, patrones técnicos y estándares de ingeniería **Backend (Django)** y **Frontend (Nx + Next.js + React + MUI)** para desarrollo asistido por agentes de IA (**Codex, Gemini/Antigravity, Claude Code, Cursor** y cualquier agente compatible con Agent Skills).
+Fuente única de verdad con las convenciones de arquitectura, patrones técnicos y estándares de ingeniería **Backend (Django + Go)**, **Arquitectura Híbrida/Migración** y **Frontend (Nx + Next.js + React + MUI)** para desarrollo asistido por agentes de IA (**Codex, Gemini/Antigravity, Claude Code, Cursor** y cualquier agente compatible con Agent Skills).
 
 **Principios centrales:**
 1. **Arquitectura compartida en un solo repo:** las convenciones técnicas viven únicamente aquí en forma de skills con carga progresiva (`references/`).
 2. **Negocio propio por proyecto:** el modelo de negocio, los flujos de dominio y la operación viven en el `docs/` de cada repositorio.
-3. **Cross-stack sin fricción:** al instalarse globalmente, cualquier desarrollador o agente trabajando en backend Django puede activar `react-next-core`/`react-mui-ui` al tocar el frontend hermano (y viceversa).
+3. **Cross-stack sin fricción:** al instalarse globalmente, cualquier desarrollador o agente trabajando en Django puede activar `go-core`/`django-go-hybrid` o `react-next-core`/`react-mui-ui` al tocar servicios Go o el frontend hermano (y viceversa).
 
 ---
 
-## Skills incluidas (9 skills)
+## Skills incluidas (12 skills)
 
 ### Backend — Django
 
@@ -19,6 +19,14 @@ Fuente única de verdad con las convenciones de arquitectura, patrones técnicos
 | [`django-api-saas`](skills/django-api-saas/SKILL.md) | **Aditivo (API/SaaS)** | APIs 100%, multi-tenant (`django-tenants`), `HasRolePermission`, WebSockets/Daphne, `/panel/` interno con CSP + ECharts, captura de errores y contratos E2E. |
 | [`django-monolith`](skills/django-monolith/SKILL.md) | **Aditivo (Monolito)** | Monolitos Django + HTMX: templates, ciclo de vida JS (`MyApp`), DataTables, vistas/forms/CRUD, modales, CSS/theming + responsive + entity badges, Select2, sidebar, status register, Google Maps, Driver.js tours, reportes jerárquicos y permisos monolito. |
 | [`django-library`](skills/django-library/SKILL.md) | **Aditivo (Librería)** | Librerías Python/Django reutilizables como `django-general-utils` (tests SQLite in-memory, matriz de compatibilidad Python/Django, shims PEP 562, dry-run en consumidores). |
+
+### Backend — Go e Híbrido Django + Go
+
+| Skill | Perfil | Cuándo se usa |
+|---|---|---|
+| [`go-core`](skills/go-core/SKILL.md) | **Obligatorio (Go)** | Todos los proyectos o servicios Go: estilo/errores RFC 9457, monolito modular (`cmd/{api,worker,ws,cli}`), `chi` + `huma/v2`, JWT/RBAC, `pgx/v5` + `sqlc`, `UUIDv7` + secuencias, `errgroup`, Cloud Tasks, Cobra Jobs, `go test -race`/`testcontainers`, `slog`/OTel, Docker `distroless` y GCP/Proxmox. |
+| [`go-backend-patterns`](skills/go-backend-patterns/SKILL.md) | **Aditivo (Go SaaS/SSR/ETL)** | Multi-tenancy por schema (`SET LOCAL search_path`), WebSockets (`coder/websocket`) + `LISTEN/NOTIFY` sin Redis, SSR (`templ` + HTMX + `embed.FS` + CSP) y streaming ETL/Excel (`excelize`)/ClamAV/GCS/Gemini. |
+| [`django-go-hybrid`](skills/django-go-hybrid/SKILL.md) | **Aditivo (Híbrido/Migración)** | Evaluar ROI de Go en proyectos Django, diseñar arquitecturas híbridas (WS Gateway, Workers Cloud Tasks I/O, Jobs ETL), tabla homóloga Django → Go y playbook de migración progresiva en 6 fases. |
 
 ### Frontend — Nx + Next.js + React + MUI
 
@@ -39,7 +47,7 @@ Fuente única de verdad con las convenciones de arquitectura, patrones técnicos
 
 ## Instalación y sincronización en equipo
 
-Cuando se actualiza este repositorio, **todos los proyectos (Django y React) absorben el cambio sin duplicar docs ni abrir PRs de sincronización**.
+Cuando se actualiza este repositorio, **todos los proyectos (Django, Go y React) absorben el cambio sin duplicar docs ni abrir PRs de sincronización**.
 
 ### Opción A — Clon Git + symlinks (recomendada, cero dependencia de Node)
 
@@ -77,7 +85,7 @@ Cada proyecto puede integrar `scripts/check_standards_sync.py` en `.pre-commit-c
 ├── CLAUDE.md                 # 1 línea: @AGENTS.md
 └── docs/
     ├── 00-project.md         # Dominio, stack/versiones, apps/módulos, auth/roles, infra propia
-    ├── apps/                 # (Backend) 1 ficha por app Django + README.md con grafo de FKs
+    ├── apps/                 # (Backend) 1 ficha por app/módulo + README.md con grafo de dependencias
     ├── domain/               # Flujos transversales de negocio
     ├── integrations/         # APIs externas y contratos con repos hermanos (back ↔ front ↔ mobile)
     ├── debt.md               # Bugs conocidos, quirks intencionales y deuda técnica ACTIVA
@@ -91,6 +99,8 @@ Cada proyecto puede integrar `scripts/check_standards_sync.py` en `.pre-commit-c
 |---|---|
 | SaaS API Django multi-tenant | `django-core`, `django-api-saas` |
 | Monolito Django + HTMX | `django-core`, `django-monolith` |
+| Híbrido Django + Go / Migración | `django-core` *(+ perfil)*, `django-go-hybrid`, `go-core` *(+ `go-backend-patterns`)* |
+| Backend 100 % Go (API / SaaS / Monolito) | `go-core`, `go-backend-patterns` |
 | Librería Django compartida | `django-core` *(estilo/git/deps)*, `django-library` |
 | Frontend Nx + Next.js + MUI | `react-next-core`, `react-mui-ui` |
 | Librería React/TS compartida | `react-next-core` *(estilo/git/testing)*, `react-library` |
