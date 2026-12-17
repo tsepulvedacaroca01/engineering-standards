@@ -15,8 +15,8 @@
                                │                 │
                                ▼                 ▼
                   ┌──────────────────┐   ┌──────────────────┐
-                  │  Django Service  │   │  Go API / WS     │
-                  │  (dueño schema)  │   │  (~25MB, 256MiB) │
+                  │  Django Service  │   │  Go API / WS       │
+                  │  (dueño schema)  │   │ (~25MB, 512Mi gen2) │
                   └────────┬─────────┘   └────────┬─────────┘
                            │                      │
       Cloud Tasks (emails/IA)        Cloud Tasks (I/O externo)
@@ -68,9 +68,21 @@
 - Los jobs nocturnos o de carga pesada corren como subcomandos de un binario Go (`cmd/cli`), escribiendo mediante `pgx.CopyFrom` + `ON CONFLICT` sobre tablas derivadas o tablas de ingesta.
 - **Validación en CI:** antes de mergear migraciones Django que toquen tablas leídas/escritas por Go, correr un paso de CI que vuelque el esquema SQL actualizado de Postgres y ejecute `sqlc vet` / tests de integración Go para detectar columnas renombradas o tipos incompatibles al instante.
 
+### Patrón E — Captura centralizada de errores Go → `ops_alerts` (Panel Interno)
+- Los servicios Go no crean su propia base de alertas ni dependen del cliente navegador: reportan sus panics HTTP (`RecoverMiddleware`) y errores técnicos inesperados (fallos de `LISTEN/NOTIFY`, consultas outbox/RBAC fallidas) a `ops_alerts/error-events/record/` con `origin = "Backend Go"`.
+- El cliente `internal/platform/opsalerts/` mantiene una cola acotada en memoria (no bloqueante, drenada en el shutdown), deduplica 1/min por huella, redacta secretos, registra log JSON de respaldo (`ops_alerts_event`), firma el lote con `salted_hmac` compatible con Django (`SECRET_KEY`) y adjunta OIDC desde Cloud Run Metadata Server cuando `GOOGLE_ENABLE_SERVICES=True`.
+- Ver contrato completo en [`django-api-saas/references/error-capture.md`](../../django-api-saas/references/error-capture.md) y [`go-core/references/testing-and-observability.md`](../../go-core/references/testing-and-observability.md).
+
 ---
 
-## 3. Convivencia con `BaseV3`, Señales y Encriptación
+## 3. Paridad de tests en migraciones Django → Go y CI unificado
+
+- Toda ruta o listener migrado desde Django debe trasladar sus tests de contrato/seguridad a Go (`go test -race -count=1 ./...`), cubriendo edge cases de JWT, resolución estricta por `Host`, permisos/scoping, fan-out multi-pestaña, aislamiento cross-tenant, healthchecks e integración opcional con PostgreSQL (`//go:build integration`).
+- Configurar un job dedicado `test-go` en CI y un hook `pre-commit` acotado a la carpeta del servicio Go para evitar regresiones silenciosas.
+
+---
+
+## 4. Convivencia con `BaseV3`, Señales y Encriptación
 
 - **`UUIDv7` y `id_as_code`:** si Go inserta filas en tablas creadas por `BaseV3`, no reimplementar locks Python. Acordar en migración Django una **secuencia PostgreSQL** compartida para esa tabla (o dejar que Go inserte en tablas staging/derivadas sin `id_as_code`).
 - **Campos encriptados (`EncryptedTextField`):** evitar que Go necesite leer secretos encriptados con Fernet de Django; si es indispensable (ej. credenciales de portal en worker Go), replicar la derivación exacta (`PBKDF2`/`SHA256` sobre `SECRET_KEY + SALT_KEY` → Fernet AES-CBC-HMAC) o migrar el campo a un formato neutro (AES-256-GCM con key-ID).
