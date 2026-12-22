@@ -87,7 +87,7 @@ Antes de implementar o revisar cualquier área, leer la referencia correspondien
 | Regla de los 3 ejes para métodos `_privados` y catálogo transversal de directorios `utils/` | [references/helpers-and-utils.md](references/helpers-and-utils.md) |
 | `@admin.register`, `readonly_fields`, fieldset `"Auditoría"`, audit trails, inlines, previews de color/vectores, `annotate`, `ArrayField`, `has_delete_permission` | [references/admin.md](references/admin.md) |
 | `pytest`, fixtures globales, clases anidadas, `conventions.py`, `network_guard.py`, `assert_constant_queries`, velocidad de suite, `DjangoModelFactory` y prohibición de `django_get_or_create` | [references/tests-and-factories.md](references/tests-and-factories.md) |
-| `PostgresSearchFilter` V1/V2, trigramas, `GeneratedField` + `SearchVectorField` + `GinIndex`, pgvector/HNSW y búsqueda híbrida | [references/postgres-search.md](references/postgres-search.md) |
+| `PostgresSearchFilter` V1/V2, trigramas, búsqueda jerárquica por código de catálogo, `GeneratedField` + `SearchVectorField` + `GinIndex`, pgvector/HNSW y búsqueda híbrida | [references/postgres-search.md](references/postgres-search.md) |
 | `AutoEagerLoadingMixin`, `DeferUnrenderedColumnsMixin`, `select_properties`, `.distinct()` + paginación, `EXPLAIN ANALYZE` y N+1 | [references/eager-loading-and-perf.md](references/eager-loading-and-perf.md) |
 | Exportación Excel con `DownloadSerializer`, estilos de hoja y `FileResponse` | [references/excel.md](references/excel.md) |
 | Migración y generación de Excel de alto rendimiento con Polars | [references/excel-migration-polars.md](references/excel-migration-polars.md) |

@@ -1,6 +1,6 @@
 # Inicialización de un Nuevo Proyecto Django + Docker
 
-> Guía paso a paso para arrancar un proyecto Django limpio alineado con `django-standards`, eligiendo el perfil adecuado (API vs Monolito, Multi-tenant vs Single-tenant) y evitando las complicaciones más frecuentes al configurar Docker, `uv` y `django-general-utils`.
+> Guía paso a paso para arrancar un proyecto Django limpio alineado con `engineering-standards`, eligiendo el perfil adecuado (API vs Monolito, Multi-tenant vs Single-tenant) y evitando las complicaciones más frecuentes al configurar Docker, `uv` y `django-general-utils`.
 
 ---
 
@@ -32,7 +32,8 @@
 ├── docker-compose.dev.yml
 ├── docker/
 │   ├── dev/
-│   │   └── Dockerfile
+│   │   ├── app-django/Dockerfile
+│   │   └── app-postgis/.gitkeep     # carpeta para dump.sql.gz opcional (gitignored)
 │   └── production/
 │       └── Dockerfile               # Multi-stage: builder-python, system-base, static-build, runner
 ├── scripts/
@@ -133,30 +134,51 @@ services:
   app-django-dev:
     build:
       context: .
-      dockerfile: ./docker/dev/Dockerfile
+      dockerfile: ./docker/dev/app-django/Dockerfile
     command: bash -c "python manage.py runserver 0.0.0.0:8000"
     volumes:
       - .:/app
     ports:
       - "8000:8000"
     depends_on:
-      - db-postgis-dev
+      app-postgis-dev:
+        condition: service_healthy
     env_file:
       - .env
     user: "${UID:-1000}:${GID:-1000}"
 
-  db-postgis-dev:
+  app-postgis-dev:
     image: postgis/postgis:17-3.5
     platform: linux/amd64
+    shm_size: 256m
     environment:
       POSTGRES_DB: default
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: dev-only-password
     volumes:
-      - ./docker/dev/db-init:/docker-entrypoint-initdb.d
+      - ./docker/dev/app-postgis:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d default"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
 ```
 
-> Montar la **carpeta** `./docker/dev/db-init` (y no un archivo individual) permite que `docker compose up` funcione incluso cuando aún no existe ningún `dump.sql.gz` local.
+> Montar la **carpeta** `./docker/dev/app-postgis` (con `.gitkeep` si no tiene `Dockerfile`, nunca un archivo individual) permite que `docker compose up` funcione incluso cuando aún no existe ningún `dump.sql.gz` local y evita colisiones de `10_postgis.sh` al restaurar un `pg_dump` estándar. Excluir `*.sql` y `*.sql.gz` en `.gitignore` y `.dockerignore`.
+
+```bash
+# Generar dump comprimido estándar (sin edición manual; solo un archivo en la carpeta)
+docker compose -f docker-compose.dev.yml exec -T app-postgis-dev \
+  pg_dump -U postgres -d default --no-owner --no-privileges \
+  | gzip > docker/dev/app-postgis/dump.sql.gz
+
+# O desde Postgres remoto / túnel SSH directo
+pg_dump -h <HOST> -p 5432 -U <USUARIO> -d <BD> --no-owner --no-privileges \
+  | gzip > docker/dev/app-postgis/dump.sql.gz
+
+# Para re-importar un dump nuevo sobre un volumen existente:
+# docker compose -f docker-compose.dev.yml down -v && docker compose -f docker-compose.dev.yml up -d
+```
 
 ### `docker/production/Dockerfile` (patrón multi-stage recomendado)
 
@@ -198,7 +220,7 @@ addopts = --no-migrations
 ```
 
 En `conftest.py` raíz:
-1. **Guardia de host DB:** abortar inmediatamente si `DB_DEFAULT_HOST` no es local (`localhost`, `127.0.0.1`, contenedor `db-*`), evitando destruir una BD remota por error.
+1. **Guardia de host DB:** abortar inmediatamente si `DB_DEFAULT_HOST` no es local (`localhost`, `127.0.0.1`, contenedores `app-postgis-*` / `db-*`), evitando destruir una BD remota por error.
 2. **Extensión `pg_trgm` en `template1`:** como se usa `--no-migrations`, ejecutar `CREATE EXTENSION IF NOT EXISTS pg_trgm;` en `template1` dentro de `pytest_sessionstart` para que todas las BD de test (incluso con `pytest -n`) hereden la extensión.
 3. **`network_guard`:** bloquear sockets salientes a internet en tests unitarios para detectar llamadas no mockeadas.
 
@@ -216,4 +238,4 @@ En `conftest.py` raíz:
 | Pre-commit de migraciones falla al dividir un cambio en 2 commits | El modelo cambió sin su migración en el mismo commit | Modelo y migración van **siempre** en el mismo commit. |
 | `AGENTS.md` truncado en Antigravity o sesiones lentas en Claude | `AGENTS.md` > 24 KB o `@`-imports masivos de `docs/` | Mantener `AGENTS.md` < 12 KB, `CLAUDE.md` = `@AGENTS.md`, y usar tabla de lectura dirigida. |
 | Estáticos rotos durante un deploy en Cloud Run | Ejecutar `gcloud storage rsync --delete` borra hashes de revisiones activas | Nunca usar `--delete` ni lifecycle por edad en el bucket de estáticos con hash. |
-| Desfase de `django-standards` en el equipo | Un desarrollador tiene un clon local viejo de las skills | Ejecutar `django-standards-sync` (o `npx skills update`) y habilitar `check_standards_sync.py`. |
+| Desfase de `engineering-standards` en el equipo | Un desarrollador tiene un clon local viejo de las skills | Ejecutar `engineering-standards-sync` (o `npx skills update`) y habilitar `check_standards_sync.py`. |

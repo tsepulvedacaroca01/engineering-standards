@@ -192,7 +192,19 @@ CMD ["gunicorn", "main.wsgi:application", \
 ### A. Desarrollo local (`docker-compose.dev.yml`)
 - **Venv fuera de `/app` y sin `COPY . .`:** `UV_PROJECT_ENVIRONMENT=/opt/venv` + omitir `COPY . .` en el `Dockerfile` dev cuando `docker-compose.dev.yml` monta `.:/app` evita reconstrucciones y capas de GB por cambios de código; usar `uv sync --frozen --no-install-project` (con grupo `dev`) y versión fija de `uv` igual que en producción.
 - **Permisos de archivos:** usar `user: "${UID:-1000}:${GID:-1000}"` en el servicio Django para que `makemigrations`, `ruff` y scripts no creen archivos propiedad de `root`.
-- **Inicialización de BD y salud:** montar el **directorio** `./docker/dev/db-init:/docker-entrypoint-initdb.d`, añadir `shm_size: 256m` y `healthcheck` (`pg_isready`) en PostGIS, y depender con `condition: service_healthy`.
+- **Inicialización de BD y salud:** montar el **directorio completo** `./docker/dev/app-postgis:/docker-entrypoint-initdb.d` (incluir `.gitkeep` si la carpeta no tiene `Dockerfile` para que exista tras clonar), añadir `shm_size: 256m` y `healthcheck` (`pg_isready`) en PostGIS, y depender con `condition: service_healthy`.
+- **Dump comprimido estándar (`dump.sql.gz`) sin edición manual:** el entrypoint oficial de Postgres/PostGIS ejecuta `*.sql.gz` de forma nativa (`gunzip -c "$f" | psql -v ON_ERROR_STOP=1`) solo al inicializar un datadir vacío (ignora `.gitkeep` y `Dockerfile`). Montar la carpeta completa permite arrancar sin dump local y oculta `10_postgis.sh`, evitando colisiones con esquemas/extensiones cuando se restaura un `dump.sql.gz` (`--no-owner --no-privileges` evita errores de roles); si se arranca **sin** dump en un proyecto PostGIS, la primera migración (o `CREATE EXTENSION IF NOT EXISTS postgis;`) crea la extensión:
+  ```bash
+  # Desde contenedor Docker local / servidor
+  docker compose -f docker-compose.dev.yml exec -T <servicio-db> \
+    pg_dump -U postgres -d default --no-owner --no-privileges \
+    | gzip > docker/dev/app-postgis/dump.sql.gz
+
+  # Desde Postgres remoto / túnel SSH directo
+  pg_dump -h <HOST> -p 5432 -U <USUARIO> -d <BD> --no-owner --no-privileges \
+    | gzip > docker/dev/app-postgis/dump.sql.gz
+  ```
+  - **Higiene obligatoria:** excluir `*.sql` y `*.sql.gz` en `.gitignore` y `.dockerignore`, y mantener **como máximo un archivo** de dump en `docker/dev/app-postgis/` (borrar cualquier `dump.sql` previo para que no se ejecuten ambos). Recordar que `/docker-entrypoint-initdb.d/` solo corre cuando el datadir inicia vacío; para re-importar un dump nuevo, ejecutar `docker compose -f docker-compose.dev.yml down -v` antes de `up -d`.
 - **Imágenes de BD:** usar `postgis/postgis:17-3.5` (con `platform: linux/amd64` si el equipo mezcla Apple Silicon y Linux x86_64).
 - **No medir rendimiento en `runserver` ni con `DEBUG=True`:** levanta el target de producción (`gunicorn`/`daphne` + `DEBUG=False`) para benchmarks o pruebas Locust.
 - **Limpieza obligatoria de Docker paralelo/temporal:** siempre que se construyan imágenes o levanten contenedores/redes/volúmenes paralelos a los del usuario (worktrees, ejecuciones aisladas de tests, builds de verificación o dry-runs), detenerlos y eliminarlos al concluir (`docker compose -p <proyecto-temp> down --rmi local -v` o `docker rm -f` + `docker rmi`) sin tocar los contenedores o imágenes principales del usuario.
@@ -247,7 +259,7 @@ Diferencias clave respecto a Cloud Run cuando el despliegue vive en una VM / LXC
 
 ## 5. Checklist de verificación de eficiencia Docker
 
-- [ ] `.dockerignore` excluye `.git`, `.venv`, `docs`, `*.md`, `media`, `static_root`, `.env*` y `secrets/`.
+- [ ] `.dockerignore` excluye `.git`, `.venv`, `docs`, `*.md`, `media`, `static_root`, `.env*`, `secrets/`, `*.sql` y `*.sql.gz`.
 - [ ] Versión de `uv` fijada en el `Dockerfile` (no `:latest`).
 - [ ] `COPY pyproject.toml uv.lock` y `uv sync` ocurren **antes** de `COPY . .`.
 - [ ] Imagen final basada en `slim`, sin `build-essential` ni headers `-dev`, corriendo como usuario no-root (`USER app`).

@@ -31,6 +31,7 @@ Usar `ColorScheme.fromSeed(...)` para `AppTheme.light` y `AppTheme.dark`.
   }
   ```
 - Las cajas internas (`SkeletonBox`) usan `cs.onSurface.withValues(alpha: 0.12)`.
+- **Contraste WCAG en contenedores semánticos propios:** cuando una app define colores de estado fijos (p. ej. `successContainer` / `warningContainer` pastel), exponerlos junto con su par de alto contraste (`onSuccessContainer` / `onWarningContainer`) mediante un `ThemeExtension` para que tema claro y oscuro los declaren siempre juntos. **Prohibido** pintar texto con el color acento brillante (p. ej. ámbar `#F59E0B`) sobre su propio fondo pastel (falla WCAG AA 4.5:1 y se vuelve ilegible en modo oscuro).
 
 ---
 
@@ -127,10 +128,16 @@ Map<String, dynamic> get _queryParams => {
 - **`StatusFilterBar` + `GroupSectionHeader`:**
   - Los grupos activos inician expandidos y los terminales colapsados (`_collapsed`), pero **todos** los grupos de estado son colapsables por el usuario.
   - Cuando `_selectedStatusPk != null` (hay un solo grupo visible), deshabilitar `isCollapsible` y forzar expandido **sin mutar `_collapsed`**, preservando así el estado previo del usuario al limpiar el filtro.
+- **Persistencia de filtros, presets y selección múltiple en catálogos:**
+  - Persistir filtros y ordenamiento del catálogo en `SharedPreferences` (idealmente vía `SettingsCubit`) para que no se pierdan al salir y volver.
+  - Ofrecer chips de **presets rápidos** (1 toque) y un botón compacto **`Restablecer`** siempre que existan filtros distintos al estado por defecto.
+  - Cuando el catálogo permita lanzar acciones o sesiones en lote sobre los ítems filtrados, habilitar **selección múltiple** (botón en `AppBar` o *long-press*) y pedir confirmación (o acotar a un subconjunto) si la selección supera un umbral cómodo (p. ej. > 15 ítems).
+- **Inputs de códigos, identificadores o práctica de idiomas:** desactivar `autocorrect: false`, `enableSuggestions: false`, fijar `textCapitalization: TextCapitalization.none` y usar `autofocus: true` cuando sea el foco principal de la pantalla para evitar que el teclado altere o anticipe la entrada.
 
 ---
 
-## 6. Átomos compartidos y `HtmlText`
+## 6. Átomos compartidos, bottom sheets y `HtmlText`
 
-- **Átomos transversales en `lib/widgets/`:** `SectionCard`, `DetailRow` (con `valueWidget` opcional), `SkeletonBox`, `NumberBadge`, `ListResultCount`, `GroupSectionHeader`, `StatusFilterBar`, `SearchFilterField`, `TenantLogo`.
+- **Átomos transversales en `lib/widgets/`:** `SectionCard`, `DetailRow` (con `valueWidget` opcional), `SkeletonBox`, `NumberBadge`, `ListResultCount`, `GroupSectionHeader`, `StatusFilterBar`, `SearchFilterField`, `TenantLogo`, `AppPickerSheet`.
+- **Bottom sheets reutilizables (`AppPickerSheet`) y `RadioGroup<T>`:** compartir el chrome (`drag handle`, título, descripción opcional, `SafeArea(top: false)`, `SingleChildScrollView` y fila de acciones) en `lib/widgets/app_picker_sheet.dart` en lugar de duplicarlo por página. En Flutter 3.35+ y `material_ui` (Flutter 3.47+/3.50+), envolver `RadioListTile<T>` dentro de `RadioGroup<T>(groupValue: ..., onChanged: ...)` en vez de usar `groupValue`/`onChanged` deprecados en cada fila.
 - **Campos CKEditor / HTML del backend:** usar siempre `HtmlText` (`flutter_html` envuelto reseteando márgenes de `<p>` y aplicando `bodySmall` del tema), nunca `Text(...)` directo, ya que un mismo campo puede llegar como texto plano o HTML según el registro.

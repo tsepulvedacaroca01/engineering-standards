@@ -4,14 +4,15 @@ description: >-
   Estándar unificado de desarrollo móvil con Flutter y Dart 3 (FVM, flutter_bloc + bloc_concurrency,
   ClientBloc con mixins auto-registrados, FetchStatus, caché con expiración y recuperación pasiva,
   dio con DioInterceptor y refresh single-flight, login multi-tenant en dos pasos, QueryFields con
-  tipos contextuales, isolates de background, permisos Android 11+, pirámide de tests en 5 capas
+  tipos contextuales, persistencia local Drift/SharedPreferences para apps offline-first,
+  isolates de background, permisos Android 11+, pirámide de tests en 5 capas
   incluyendo goldens alchemist y performance tests, profiling de arranque/jank/APK y bootstrap).
   Usar siempre que se cree, edite, depure, pruebe o inicialice un proyecto o módulo Flutter.
 ---
 
 # flutter-core — Estándar Unificado de Flutter y Dart 3
 
-Guía transversal para aplicaciones móviles Flutter (`Dart 3`, `FVM`) construidas sobre arquitectura `BLoC`/`Cubit`, cliente HTTP `dio` con tipos contextuales `QueryFields` y pruebas en 5 capas.
+Guía transversal para aplicaciones móviles Flutter (`Dart 3`, `FVM`, `material_ui` en Flutter 3.50+) construidas sobre arquitectura `BLoC`/`Cubit`, tanto clientes HTTP (`dio` + `QueryFields`) como apps offline-first (`Drift`), y pruebas en 5 capas.
 
 ## Reglas no negociables
 
@@ -23,7 +24,7 @@ Guía transversal para aplicaciones móviles Flutter (`Dart 3`, `FVM`) construid
 6. **Android 11+ (API 30+) e isolates en segundo plano:** Verificar siempre plugins dependientes del SDK contra API 30 (`Permission.photos` es no-op en API ≤ 32; combinar con `Permission.storage` y declarar ambos en `AndroidManifest.xml`). En isolates sin `BuildContext`, llamar `BackgroundLocator.initialize()` antes de registrar, restaurar `TenantConfig.restore()` e invocar `Client()` directo; nunca silenciar excepciones con `catch (_) {}` sin loguear durante diagnóstico (`adb logcat`).
 7. **Pirámide de tests en 5 capas:** Unit test obligatorio para funciones puras, enums exhaustivos (cubriendo todos los valores del backend) y reglas de negocio extraídas. `bloc_test` obligatorio para BLoCs/Cubits con lógica (mockeando `Client`/wrappers DI, con `errors:` si hay `rethrow`). Golden test (`alchemist`, `pageDeviceScenarios`) obligatorio para toda página nueva y tarjeta de lista. Performance test (`integration_test/performance/`) obligatorio para listas largas o mapas, siempre con `semanticsEnabled: false`.
 8. **Rendimiento medido (no especulativo):** Nunca medir arranque, jank o tamaño en modo `debug`. En cold start en dispositivo físico tras `adb install`, medir tras 4–5+ aperturas (`am force-stop` + `am start -W`) y no confiar en `timeAfterFrameworkInitMicros` de `--trace-startup`. Toda optimización aplica un experimento de control cambiando una variable a la vez y revierte si no mejora la métrica.
-9. **Paquetes, generación de código y secretos:** Nunca editar manualmente `*.g.dart`; regenerar con `dart run build_runner build --delete-conflicting-outputs`. Leer variables de entorno con `dotenv.get('KEY')` (nunca `dotenv.env['KEY'] as String`). Prohibido leer, imprimir o commitear `.env` reales.
+9. **Paquetes, generación de código y secretos:** Nunca editar manualmente `*.g.dart`; regenerar con `fvm dart run build_runner build --delete-conflicting-outputs`. Leer variables de entorno con `dotenv.get('KEY')` (nunca `dotenv.env['KEY'] as String`). Prohibido leer, imprimir o commitear `.env` reales.
 10. **Control de cambios y trabajo cross-stack:** Commits `[TIPO]: descripción` en español, sin `Co-Authored-By` de IA, y nunca hacer `git commit`/`git push` sin pedido explícito del usuario. Para diseño UI/formularios/tours/mapas activar `flutter-ui`; para librerías compartidas activar `flutter-library`; para alinear contratos con backend o web hermana activar `django-core`, `go-core` o `react-next-core`.
 
 ## Estructura estándar de un proyecto Flutter
@@ -43,6 +44,8 @@ Guía transversal para aplicaciones móviles Flutter (`Dart 3`, `FVM`) construid
 │   │   ├── client/                   # AbstractClient, Client, interceptor, refresher, tenant, services/
 │   │   ├── models/<app>/             # @JsonSerializable agrupados por app backend + raíz compartida
 │   │   └── utils/                    # FetchStatus, QueryFields, PaginationResponse, FormDataX, DioExceptionMessage
+│   ├── data/                         # (Apps offline-first) db/, models/, repositories/ (Drift)
+│   ├── services/                     # Wrappers inyectables para plugins nativos (TTS, audio, sensores)
 │   └── utils/                        # Theme, storages, extensions/, infinite_scroll, tour/
 ├── test/
 │   ├── flutter_test_config.dart      # Config global Alchemist (theme + platformGoldensConfig off)
@@ -75,8 +78,9 @@ Antes de implementar o revisar cualquier área, leer la referencia correspondien
 | Estructura de `lib/`, `pageRoute()`, separación en 3 ejes, blanks de control, trailing commas, `.loading()`, estilo Dart e imports | [references/structure-and-style.md](references/structure-and-style.md) |
 | `ClientBloc`, `FetchStatus`, BLoCs globales vs Cubits, `restartable()`/`sequential()`, `cacheDuration` + recuperación pasiva, `RestoreSession`, reset al logout | [references/bloc-and-state.md](references/bloc-and-state.md) |
 | `AbstractClient`/`Client`, `QueryFields`, tipos contextuales, `PaginationResponse`, `FormDataX`, `readableMessage()`, `DioInterceptor`, `TokenRefresher`, multi-tenant | [references/api-client-and-auth.md](references/api-client-and-auth.md) |
+| Apps offline-first con `Drift` (`AppDatabase`, migraciones, `PRAGMA foreign_keys`, DAOs, seeder `DoUpdate`), `SettingsCubit` sobre `SharedPreferences` y wrappers inyectables para audio/TTS | [references/local-storage-and-drift.md](references/local-storage-and-drift.md) |
 | Android 11+ (API 30+), flujo guiado `PermissionBloc`, `photos` vs `storage`, tracking GPS foreground/background, isolates y `adb logcat` | [references/platform-permissions-and-background.md](references/platform-permissions-and-background.md) |
 | Pirámide de 5 capas, `test/helpers/`, unit tests de reglas/enums, `bloc_test` + `Completer`, widget tests de caché, goldens `alchemist` | [references/testing-and-goldens.md](references/testing-and-goldens.md) |
 | Cold start (`am start -W` + ART warm-up), jank en DevTools `--profile`, `integration_test/performance/` (`semanticsEnabled: false`, `--no-dds`), `--analyze-size` | [references/performance-and-profiling.md](references/performance-and-profiling.md) |
-| Catálogo de paquetes aprobados, FVM, actualización segura de dependencias, commits `[TIPO]: desc` y PRs | [references/packages-and-git.md](references/packages-and-git.md) |
+| Catálogo de paquetes aprobados, FVM (actualización de Flutter, Android Studio, VS Code/Antigravity), dependencias, commits `[TIPO]: desc` y PRs | [references/packages-and-git.md](references/packages-and-git.md) |
 | Bootstrap paso a paso de un proyecto Flutter nuevo alineado con `engineering-standards` | [references/project-bootstrap.md](references/project-bootstrap.md) |

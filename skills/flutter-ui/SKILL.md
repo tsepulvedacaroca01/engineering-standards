@@ -24,7 +24,7 @@ Consultar la referencia específica **antes** de escribir o modificar una pantal
 
 | Área | Referencia | Cuándo consultarla |
 |---|---|---|
-| **Widgets, listas y theming** | [references/widgets-lists-and-theming.md](references/widgets-lists-and-theming.md) | `AppTheme` M3 y `applyShimmer()` en dark mode, `AppShell` + `SafeArea`, acceso seguro a BLoC, `InfiniteScroll`, `RefreshIndicator`, `SearchFilterField` + `StatusFilterBar` + `GroupSectionHeader`, `.loading()`, `HtmlText` |
+| **Widgets, listas y theming** | [references/widgets-lists-and-theming.md](references/widgets-lists-and-theming.md) | `AppTheme` M3, `applyShimmer()` en dark mode, contraste WCAG en contenedores semánticos, `AppShell` + `SafeArea`, acceso seguro a BLoC, `InfiniteScroll`, `RefreshIndicator`, `SearchFilterField` + `StatusFilterBar` + `GroupSectionHeader`, `.loading()`, `AppPickerSheet`, `RadioGroup<T>`, `HtmlText` |
 | **Formularios y escáneres** | [references/forms-and-scanners.md](references/forms-and-scanners.md) | `flutter_form_builder` + validadores, layout adaptativo (`420`/`600`), cámara unificada QR/1D (`QrScannerPage`), lector físico enterprise (`HardwareBarcodeScannerListener` en `OverlayEntry` + devolución de foco) |
 | **Animaciones y tours** | [references/animations-and-tours.md](references/animations-and-tours.md) | `FadeThroughTransition`, `SharedAxisTransition`, `FadeScaleTransition`, `OpenContainer`, `PageTourMixin` (`showcaseview`), `scope: tourKey` obligatorio, `colorScheme.primary`, `dispose()` defensivo |
 | **Mapas y geoespacial** | [references/maps-and-geospatial.md](references/maps-and-geospatial.md) | Mapa reutilizable en 3 capas (orquestador, funciones puras `geometry.dart`, `IconsCubit`), `PolylinePoints.decodePolyline`, `SafeArea` solo en `GoogleMap`, conflicto de gestos en `BottomSheet` |
@@ -54,6 +54,7 @@ Consultar la referencia específica **antes** de escribir o modificar una pantal
 | Búsqueda y filtros de lista | `SearchFilterField` + `StatusFilterBar` + `GroupSectionHeader` | Debounce manual en cada página o duplicar barras |
 | Escaneo con cámara (QR/1D) | `QrScannerPage.pageRoute()` (`mobile_scanner` sin `formats:` restrictivo) | Crear escáneres paralelos por pantalla |
 | Escaneo físico enterprise | `HardwareBarcodeScannerListener` (`OverlayEntry` + `requestFocus()`) | `Focus.onKeyEvent` o `TextField` inline dentro de scroll |
+| Bottom sheets de selección | `AppPickerSheet` + `RadioGroup<T>` | Duplicar chrome de bottom sheet o `groupValue`/`onChanged` deprecados en `RadioListTile` |
 | Tours guiados | `PageTourMixin<T>` con `scope: tourKey` explícito | `Showcase` sin `scope:` o apuntando a filas dinámicas |
 
 5. **Verificación visual y de interacción obligatoria:**

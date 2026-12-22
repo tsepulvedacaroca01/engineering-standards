@@ -9,7 +9,7 @@ Esta guía cubre los **dos casos de uso canónicos** de búsqueda en PostgreSQL 
 | Caso | Cuándo usarlo | Mecanismo | Ranking |
 |---|---|---|---|
 | **Caso A — FTS + semántico (tabla principal)** | Búsqueda de texto completo por palabras/raíces en español (descripciones, documentos, artículos) y/o similitud semántica con embeddings | `GeneratedField(SearchVector(..., config="spanish"))` + `GinIndex` + `PostgresSearchFilter` + `pgvector` (`HalfVectorField` + `HnswIndex`) | Sí (`SearchRank` / distancia coseno) |
-| **Caso B — Parcial / trigrama (una o varias tablas)** | Buscador global (`?search=` / `AjaxDatatableView`) con coincidencias parciales, errores tipográficos, códigos o cruce de múltiples tablas sin fan-out | `search_queryset` / `search_related_queryset` (`.union()` por tabla) + `PostgresSearchV2Filter` + `GinIndex(opclasses=["gin_trgm_ops"])` | Sí en tabla única (`TrigramWordSimilarity`); sin ranking cross-tabla en `UNION` |
+| **Caso B — Parcial / trigrama (una o varias tablas)** | Buscador global (`?search=` / `AjaxDatatableView`) con coincidencias parciales, errores tipográficos, códigos, cruce de múltiples tablas sin fan-out o catálogos con códigos jerárquicos/OEM (ver § 6) | `search_queryset` / `search_related_queryset` (`.union()` por tabla) + `PostgresSearchV2Filter` + `GinIndex(opclasses=["gin_trgm_ops"])` | Sí en tabla única (`TrigramWordSimilarity` o tiers `Case`/`When`); sin ranking cross-tabla en `UNION` |
 
 ---
 
@@ -293,6 +293,21 @@ assert qs.count() == qs.distinct().count()
 assert qs_searched.count() == qs_searched.distinct().count()
 ```
 
+### 6. Búsqueda jerárquica por código de catálogo (sin dilución por promedio)
+
+En catálogos de productos donde coexisten códigos jerárquicos cortos y hermanos más largos con el mismo prefijo (ej. `10.02.100` frente a `10.02.1003`), códigos de barras y códigos externos/OEM en `ArrayField`:
+
+- **Problema de promedios planos (`sum / fields_to_sum`) y sumas trigram:** dividir entre campos evaluados o sumar similitudes de nombre/OEM hace que un código hermano más largo o un registro con más columnas no nulas obtenga mayor puntaje que la coincidencia exacta.
+- **Solución — jerarquía estricta por niveles (`Case`/`When`) + desempate por longitud:**
+  1. Clasificar en un `IntegerField` (`search_match_tier`) de mayor a menor prioridad: código exacto (`100`) → código de barras exacto (`95`) → código externo exacto (`90`) → prefijo de código (`85`) → código contiene (`80`) → externo contiene (`75`) → barras contiene (`72`) → nombre empieza con (`65`) → nombre contiene (`60`) → coincidencia de todos los términos entre nombre/marca/código (`55`) → marca (`45`) → similitud trigram difusa (`20`).
+  2. Anotar un `search_tiebreaker` (`FloatField`) y ordenar en forma descendente conjunta: `order_by("-search_match_tier", "-search_tiebreaker", code_field, "name")`. Para los niveles de código (`>= 72`), usar `-Cast(Length(code_field), FloatField())` (al ordenar descendente, los códigos más cortos quedan primero); para texto/difuso, usar la suma de `TrigramSimilarity` + `TrigramWordSimilarity` (mayor similitud primero).
+- **Reglas técnicas obligatorias en esta arquitectura:**
+  - **Normalización de códigos:** aceptar entrada sin separadores (`1002100` → `10.02.100`) o con guiones/espacios (`10-02-100`, `10 02 100`), y limpiar `-`, `.`, `/`, `_` y espacios sobre códigos externos.
+  - **Tipos homogéneos en `Replace`:** al encadenar `Replace(Cast(F(...), TextField()), ...)` en Django, declarar explícitamente `output_field=TextField()` en cada `Value` y cada `Replace` para evitar `FieldError: Expression contains mixed types`.
+  - **Delimitadores exactos en `ArrayField::text`:** al detectar coincidencia exacta de elemento mediante `iregex` sobre el array casteado a texto, escapar siempre el término con `re.escape(...)` (evita que `.` en códigos como `10.02.100` actúe como comodín o que `(`, `[`, `+` disparen `DataError` en PostgreSQL) y acotar estrictamente a `{`, `}`, `,` y `"` (`(^|[{",])...([}",]|$)`), **nunca** incluir espacio `' '` para no clasificar un prefijo de un código con espacios internos como coincidencia exacta.
+  - **Acentos y trigramas:** cuando PostgreSQL no cuente con `UnaccentExtension()` (`unaccent`), normalizar tildes en Python (`unicodedata.normalize('NFKD', ...)`) combinando el término normalizado con el término original o con comparación normalizada en BD (ya que `ILIKE` no iguala texto acentuado en BD contra texto sin tilde). Limitar `trigram_similar` de códigos a entradas con formato de código numérico para no arrastrar ruido en códigos OEM alfanuméricos, y usar `trigram_strict_word_similar` (`<<%`) como complemento indexado por GIN.
+  - **Ámbitos explícitos (`scope`) y punto único de verdad:** exponer ámbitos (`all`, `code`, `name`, `external`) desde un único servicio reutilizable en catálogo web, endpoint DRF/autocompletado y columnas buscables de `AjaxDatatableView` (p. ej. `rank_exact=True` en filtros de columna código). En el frontend de autocompletado, seleccionar el código único (`code`), no el nombre descriptivo.
+
 ---
 
 ## Checklist al implementar o migrar búsqueda
@@ -304,5 +319,6 @@ assert qs_searched.count() == qs_searched.distinct().count()
 - [ ] **Caso B:** solo `CharField`/`TextField`/`RichTextField`/`id_as_code` en `trigram_fields`; enteros/`.id`/`ArrayField` en `icontains_fields`.
 - [ ] **Caso B:** `GinIndex(opclasses=["gin_trgm_ops"])` con nombre ≤ 30 caracteres, único en el proyecto y migración dependiendo de `TrigramExtension()`.
 - [ ] **Caso B (DRF):** usar `PostgresSearchV2Filter` + `search_trigram_fields` (nunca `search_fields`).
+- [ ] **Catálogos con códigos jerárquicos / OEM:** usar ranking jerárquico estricto por niveles (`Case`/`When`) + desempate por longitud desde un servicio único compartido entre catálogo, DRF y `AjaxDatatableView`, con selección por código en autocompletado y ámbitos explícitos (`scope`) cuando corresponda.
 - [ ] Revisar y quitar cualquier `.distinct()` residual innecesario tras migrar.
 - [ ] Validar el impacto real bajo concurrencia y con `CaptureQueriesContext` (ver [eager-loading-and-perf.md](eager-loading-and-perf.md)).

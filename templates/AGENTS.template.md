@@ -20,7 +20,7 @@ Este proyecto sigue las convenciones centralizadas de **`engineering-standards`*
 
 ## 3. Overrides y excepciones locales
 
-*(Listar únicamente donde este proyecto difiere temporal o permanentemente de `django-standards`. Si no hay overrides, borrar ítems innecesarios.)*
+*(Listar únicamente donde este proyecto difiere temporal o permanentemente de `engineering-standards`. Si no hay overrides, borrar ítems innecesarios.)*
 
 - **Tema frontend (si es monolito):** `<Cuba / W3crm / Mofi>` — CSS en `<ruta>`
 - **Base de modelos en transición:** `<ej. app X todavía en BaseModel — ver docs/debt.md>`
@@ -43,6 +43,11 @@ ruff check . && ruff format --check .
 
 # Validar migraciones
 docker compose -f docker-compose.dev.yml exec app-django-<proyecto>-dev python manage.py makemigrations --check --dry-run
+
+# Exportar dump comprimido estándar (mantener solo un dump en docker/dev/app-postgis/)
+docker compose -f docker-compose.dev.yml exec -T app-postgis-<proyecto>-dev \
+  pg_dump -U postgres -d default --no-owner --no-privileges \
+  | gzip > docker/dev/app-postgis/dump.sql.gz
 ```
 
 ## 5. Mapa de documentación de negocio (lectura dirigida)

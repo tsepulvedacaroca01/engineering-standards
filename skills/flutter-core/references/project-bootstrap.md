@@ -4,19 +4,23 @@ Checklist paso a paso para inicializar una aplicación Flutter alineada desde el
 
 ---
 
-## 1. Versión de SDK y archivos raíz
+## 1. Versión de SDK, IDEs y archivos raíz
 
-1. Crear el proyecto y fijar la versión estable con FVM:
+1. Crear el proyecto y fijar la versión exacta con FVM (versionando `.fvmrc` en Git):
    ```sh
    flutter create --org com.<org> <app_name>
    cd <app_name>
-   fvm use <version_estable>
+   fvm use <version_estable>          # o `fvm use stable --pin` para fijar la última estable
    ```
 2. Configurar `.gitignore` asegurando excluir:
    - `.env` (mantener solo `.env.template` versionado con claves vacías/placeholder)
+   - `.fvm/` (symlinks locales de FVM; `.fvmrc` sí se versiona)
    - `build/`, `.dart_tool/`, `coverage/`, `flutter_*.log`
-3. Configurar `analysis_options.yaml` sobre `package:flutter_lints/flutter.yaml` excluyendo `build/**`, `android/**`, `ios/**`, `web/**`, `linux/**`, `macos/**`, `windows/**` (y opcionalmente `**/*.g.dart` si es necesario).
-4. Configurar `.env.template`:
+3. Configurar el SDK de FVM en los IDEs:
+   - **VS Code / Antigravity:** crear `.vscode/settings.json` con `"dart.flutterSdkPath": ".fvm/flutter_sdk"` y exclusiones de `**/.fvm` (ver `packages-and-git.md` § 3.3).
+   - **Android Studio:** apuntar *Flutter SDK path* a `<proyecto>/.fvm/flutter_sdk` y excluir `.fvm` del indexado (ver `packages-and-git.md` § 3.3).
+4. Configurar `analysis_options.yaml` sobre `package:flutter_lints/flutter.yaml` excluyendo `build/**`, `android/**`, `ios/**`, `web/**`, `linux/**`, `macos/**`, `windows/**` (y opcionalmente `**/*.g.dart` si es necesario).
+5. Configurar `.env.template`:
    ```env
    BASE_SERVICE_URL=http://10.0.2.2:8000
    ```
@@ -28,8 +32,9 @@ Checklist paso a paso para inicializar una aplicación Flutter alineada desde el
 
 ### Producción (`dependencies`)
 - Estado y red: `flutter_bloc`, `bloc_concurrency`, `equatable`, `dio`, `json_annotation`, `meta`
-- Utilidades y UI: `flutter_dotenv`, `shared_preferences`, `animations`, `shimmer`, `flutter_html`
+- Utilidades y UI: `flutter_dotenv`, `shared_preferences`, `animations`, `shimmer`, `flutter_html` *(y `material_ui` en Flutter 3.47+/3.50+ como paquete Material 3 desacoplado)*
 - Formularios: `flutter_form_builder`, `form_builder_extra_fields`, `form_builder_validators`
+- **Apps offline-first:** sustituir `dio`/`json_serializable` por `drift` + `drift_flutter` (`dependencies`) y `drift_dev` (`dev_dependencies`); ver [local-storage-and-drift.md](local-storage-and-drift.md).
 - Si se consumen librerías compartidas del equipo (`flutter-general-utils`): referenciar paquetes por `git` + `ref: vX.Y.Z` (o registro pub privado) y separar solo los kits necesarios (Dart puro vs UI).
 
 ### Desarrollo (`dev_dependencies`)

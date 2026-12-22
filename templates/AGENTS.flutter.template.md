@@ -21,7 +21,7 @@ Este proyecto sigue las convenciones centralizadas de **`engineering-standards`*
   - Páginas (`lib/pages/`): `<login>`, `<home/list>`, `<detail>`, `<profile>`
   - BLoCs globales (`lib/bloc/state/`): `<user>`, `<navigation>`, `<permissions>`, `<location>` + `ClientBloc` (`lib/api/bloc/`)
   - Cubits locales (`lib/bloc/`): `<detail_cubit>`, `<form_cubit>` *(no asumir módulos fuera de esta lista)*
-- **Backend hermano:** `<nombre-repo-backend>` (`/api/v1/`)
+- **Backend hermano:** `<nombre-repo-backend>` (`/api/v1/`) *(en apps 100 % offline-first, omitir `ClientBloc`/`dio` y documentar la capa `lib/data/` con `Drift` + `DAOs` + `Repositories`)*
 
 ## 3. Overrides y excepciones locales
 
@@ -37,7 +37,7 @@ Este proyecto sigue las convenciones centralizadas de **`engineering-standards`*
 # Instalar dependencias (con FVM si aplica)
 fvm flutter pub get
 
-# Regenerar modelos @JsonSerializable (*.g.dart)
+# Regenerar código (*.g.dart: @JsonSerializable / Drift)
 fvm dart run build_runner build --delete-conflicting-outputs
 
 # Análisis estático y formato
