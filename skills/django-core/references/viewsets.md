@@ -157,7 +157,7 @@ Con `ATOMIC_REQUESTS = True`, toda `APIException` (`ValidationError`, `Authentic
 
 - Declarar siempre después de `IsAuthenticated`: `permission_classes = [permissions.IsAuthenticated, HasRolePermission]`.
 - Evalúa `{basename}_{action}`. Superusuarios pasan directo.
-- **Atención al renombrar viewsets, `basename` o `@action`:** cambia el `operation_id` del permiso y rompe roles y referencias del frontend. Si se agrega una acción nueva que hereda permiso de una existente (ej. `overview` junto a `list`), agregar migración de datos idempotente que otorgue el nuevo permiso a los roles que ya tenían el original.
+- **Atención al renombrar viewsets, `basename` o `@action`:** cambia el `operation_id` del permiso y rompe roles y referencias del frontend. Si se agrega una acción nueva que hereda permiso de una existente (ej. `overview` junto a `list`), agregar migración de datos idempotente que otorgue el nuevo permiso a los roles que ya tenían el original — o reutilizar el permiso base con `shared_action_permissions` para no inflar el JWT (ver `django-api-saas/references/roles-and-scoping.md`).
 - **`exclude_action_permission`:** lista de acciones sin permiso de rol (ej. `["list", "retrieve"]`), o `["__all__"]` para excluir el ViewSet completo del registro de permisos (la autenticación sigue activa).
 
 ### Acciones públicas puntuales o con token propio
@@ -180,3 +180,14 @@ def get_serializer_class(self):
 ```
 
 Para acotar campos editables por rol sobre `DynamicFieldsMixin`, pasar `kwargs.setdefault("fields", ...)` en `get_serializer()` para `update`/`partial_update`.
+
+---
+
+## 9. Contrato OpenAPI (`drf-spectacular`) con 0 warnings
+
+Todo proyecto DRF debe generar su esquema OpenAPI **sin errores ni advertencias**:
+
+- **`ENUM_NAME_OVERRIDES` por ruta punteada:** cuando dos campos o modelos compartan choices o generen colisión de nombres de enum, registrar la ruta de importación punteada exacta en `SPECTACULAR_SETTINGS["ENUM_NAME_OVERRIDES"]`.
+- **Autenticadores custom:** toda subclase de `BaseAuthentication` propia debe declarar su `OpenApiAuthenticationExtension` correspondiente para documentar el esquema de seguridad sin warnings.
+- **Serializers anidados colisionantes:** anotar con `@extend_schema_serializer(component_name="...")` cualquier serializer anidado o interno cuyo nombre colisione con otro componente del esquema.
+- **Validación automática obligatoria:** ejecutar `python manage.py spectacular --fail-on-warn` en CI y mantener un test automatizado que verifique **0 errores / 0 warnings** y compruebe que todas las rutas declaradas en listas de bloqueo o consumo de IA existan realmente en el esquema OpenAPI generado.

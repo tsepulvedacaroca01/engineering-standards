@@ -8,7 +8,7 @@ Esta guía define el estándar de generación (export) y carga masiva (import) d
 
 | Tipo de exportación | Motor estándar | Por qué |
 |---|---|---|
-| **Listados y reportes tabulares** (1 o más hojas planas, columnas ocultas, filtros) — **default** | **`polars` + `xlsxwriter` + PostgreSQL `COPY`** (`main/utils/excel/`: `read_queryset` + `write_xlsx`) | Medido sobre 17 descargas reales: **-34 % de tiempo total** (mediana **1,51×**, fase de escritura **2,9×**) y **-86 % en suma de picos RSS** (2.036 MB → 288 MB; pico máximo 910 MB → 100 MB) |
+| **Listados y reportes tabulares** (1 o más hojas planas, columnas ocultas, filtros) — **default** | **`.xlsx` con `polars` + `xlsxwriter` + PostgreSQL `COPY`** (`main/utils/excel/`: `read_queryset` + `write_xlsx`, `constant_memory=True`, `strings_to_formulas=False`) | Medido sobre 17 descargas reales: **-34 % de tiempo total** (mediana **1,51×**, fase de escritura **2,9×**) y **-86 % en suma de picos RSS** (2.036 MB → 288 MB; pico máximo 910 MB → 100 MB). **Nunca CSV para exportaciones masivas.** |
 | **Reportes financieros / layouts complejos** (múltiples bloques apilados con celdas combinadas, **imágenes/logos embebidos**, **fórmulas Excel**, plantillas multi-hoja muy estilizadas) — **excepción** | **`openpyxl`** | `xlsxwriter` en modo `constant_memory` escribe fila por fila sin merges retroactivos ni manipulación arbitraria de celdas ya escritas |
 
 > Para migrar proyectos o endpoints existentes desde `pandas + openpyxl` al estándar `polars + xlsxwriter + COPY`, seguir el manual paso a paso en [excel-migration-polars.md](excel-migration-polars.md).
@@ -118,7 +118,7 @@ class MiModeloDownloadSerializer(serializers.Serializer):
 - **Desempate obligatorio en `order_by`:** incluir siempre `"pk"` al final de `order_by(...)` para garantizar orden determinista.
 - **Etiquetas únicas:** polars exige nombres de columna únicos en `columns`.
 - **Valores tal cual:** `write_xlsx` desactiva `strings_to_formulas`, `strings_to_urls` y `strings_to_numbers` (un texto `=1+1` nunca se vuelve fórmula), usa formato General sin redondear, convierte datetimes a la zona horaria local del proyecto sin tzinfo, y escribe `""` y `None` como celda en blanco.
-- **Múltiples hojas y columnas ocultas:** pasar `write_xlsx({"Resumen": df1, "Detalle": df2}, hidden_columns={"Detalle": ["ID interno"]})`.
+- **Múltiples hojas, trazabilidad y columnas ocultas:** pasar `write_xlsx({"Resumen": df1, "Detalle": df2, "Filtros": df_filters}, hidden_columns={"Detalle": ["ID interno"]})`. En toda exportación masiva filtrable, incluir una hoja **`Filtros`** con etiquetas legibles para el usuario (nunca claves internas de módulos o enums) y usar **siempre `.xlsx` (nunca CSV)**.
 - **Memoria en Cloud Run:** `constant_memory` vuelca el XML de la hoja a `/tmp`, que en Cloud Run es memoria (`tmpfs`) y cuenta contra el límite del contenedor (~29 MB por 22k×28 filas; sigue siendo una fracción de openpyxl).
 
 ### ViewSet — `@action download`
@@ -277,7 +277,7 @@ class CatalogBulkUploadResult:
 ## 5. Checklist
 
 ### Exportación
-- [ ] Export tabular usa `read_queryset` + `write_xlsx` de `main/utils/excel/` (`openpyxl` solo para layouts complejos con merges/logos/fórmulas).
+- [ ] Exportación masiva entrega **siempre `.xlsx`** (nunca CSV) con `read_queryset` + `write_xlsx` (`constant_memory=True`, `strings_to_formulas=False`) e incluye hoja `Filtros` con etiquetas legibles para el usuario (`openpyxl` solo para layouts complejos con merges/logos/fórmulas).
 - [ ] Serializer hereda de `serializers.Serializer`, `create()` retorna `validated_data`, campo `<modelo>_file` retorna `io.BytesIO`.
 - [ ] `select_properties(...)` declarado para toda `queryable_property`; `Cast` si algún `output_field` difiere del SQL; `order_by(..., "pk")` determinista; rangos de fecha con `local_day_bounds` (`__gte`/`__lt`, no `__date__gte/lte`); `default=<callable>` por request para años/fechas (nunca evaluar `timezone.now().year` al importar); reportes multi-bodega o anuales agregados en `O(1)` queries planas + join en Polars (evitar N subqueries correlacionadas por fila).
 - [ ] En reportes tributarios/DTE, filtrar explícitamente documentos emitidos (`status_code=200`) y su tipo: sumar facturas (`33`), restar notas de crédito (`61`) y excluir guías (`52`) o documentos rechazados.

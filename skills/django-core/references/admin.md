@@ -100,7 +100,13 @@ class OrderStatusHistoryAdmin(admin.ModelAdmin):
 
     def has_change_permission(self, request, obj=None):
         return False
+
+    def has_delete_permission(self, request, obj=None):
+        # Obligatorio en tablas append-only de auditoría o entregas de webhooks.
+        return False
 ```
+
+- **Credenciales y tokens:** en cualquier admin de tokens API/MCP/OAuth, excluir siempre `token_hash` (y todo material secreto) tanto de `fields`/`fieldsets` como de `readonly_fields` y `list_display`.
 
 ### Modelos protegidos del sistema (`has_delete_permission`)
 
@@ -139,7 +145,13 @@ class OrderStatusHistoryInline(admin.TabularInline):
 
     def has_change_permission(self, request, obj=None):
         return False
+
+    def has_delete_permission(self, request, obj=None):
+        # Obligatorio en tablas append-only de auditoría o entregas de webhooks.
+        return False
 ```
+
+- **Credenciales y tokens:** en cualquier admin de tokens API/MCP/OAuth, excluir siempre `token_hash` (y todo material secreto) tanto de `fields`/`fieldsets` como de `readonly_fields` y `list_display`.
 
 - Siempre `extra = 0` para no renderizar filas vacías.
 - En audit trails: `can_delete = False`, `show_change_link = False` y `ordering = ("created_at",)`.
@@ -236,5 +248,5 @@ class CategoryAdminForm(forms.ModelForm):
 - [ ] `search_fields` comienza con `("pk", "id_as_code")`.
 - [ ] `list_select_related` cubre FKs mostradas en `list_display`.
 - [ ] Conteos de relaciones anotados en `get_queryset` con prefijo `_`, nunca `.count()` por fila.
-- [ ] Audit trails bloquean `has_add_permission` y `has_change_permission`; modelos protegidos implementan `has_delete_permission`.
+- [ ] Audit trails y modelos *append-only* de auditoría/entregas bloquean `has_add_permission`, `has_change_permission` y `has_delete_permission`; admins de tokens excluyen `token_hash`; modelos protegidos implementan `has_delete_permission`.
 - [ ] Todos los inlines llevan `extra = 0`.

@@ -168,7 +168,7 @@ class OrderMetricsSerializer(serializers.Serializer):
 
 ### Reportes con formas anidadas complejas
 
-- Definir sub-formas exclusivas como **clases internas** del serializer padre; si se reutilizan fuera, extraerlas a nivel de módulo.
+- Definir sub-formas exclusivas como **clases internas** del serializer padre; si se reutilizan fuera, extraerlas a nivel de módulo. Si dos serializers anidados o clases internas comparten nombre en OpenAPI, anotarlos con `@extend_schema_serializer(component_name="...")` para evitar colisiones en `drf-spectacular`.
 - Reutilizar formas idénticas con alias de clase (`ByRegionSerializer = ByStatusSerializer`).
 - Extraer la construcción de cada sección a `@staticmethod build_<seccion>(queryset)` con imports diferidos para facilitar testing unitario.
 
@@ -225,3 +225,4 @@ Cuando un webhook o cliente externo envía un payload que se almacena íntegro e
 - [ ] `UserSerializer` referenciado usa `"pk"` (nunca `"id"`).
 - [ ] Todo `NestedPrimaryKeyRelatedField` replica `required=False, allow_null=True` si el FK es nullable y acota su `queryset` por rol/tenant en `get_fields()`.
 - [ ] Cero lógica de negocio en el serializer (solo validaciones de contexto HTTP).
+- [ ] Si existen nombres colisionantes con otros serializers/clases internas en OpenAPI, anotar con `@extend_schema_serializer(component_name="...")`.

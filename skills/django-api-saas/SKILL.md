@@ -5,8 +5,9 @@ description: >
   aislamiento por schema (`django-tenants` y variante `django-tenant-users` con feature flags),
   control de acceso por roles y scoping de querysets, WebSockets con Django Channels/Daphne,
   panel interno staff-only (Django + HTMX + DataTables + CSP + IAP), captura centralizada de
-  errores multi-cliente y contrato de fixtures E2E con frontends hermanos. Activar al construir,
-  extender o auditar APIs SaaS multi-tenant en Django.
+  errores multi-cliente, integraciones MCP/M2M, OAuth 2.1 + PKCE, webhooks anti-SSRF, idempotencia
+  y contrato de fixtures E2E con frontends hermanos. Activar al construir, extender o auditar APIs
+  SaaS multi-tenant en Django.
 ---
 
 # Django API SaaS (Multi-tenant, Roles, Sockets, Panel y Operaciones)
@@ -31,6 +32,7 @@ Consultar la referencia específica antes de tocar cualquiera de estas áreas:
 | **WebSockets** | [references/sockets.md](references/sockets.md) | Daphne ASGI, `TokenAuthMiddlewareSocket`, `JsonSafeAsyncAPIConsumer`, `to_json_safe`, `tenant_context`, gotcha `post_init` en `.groups`, M2M e `InMemoryChannelLayer` |
 | **Panel interno** | [references/internal-panel.md](references/internal-panel.md) | `/panel/` staff-only (Django + HTMX + Bootstrap 5), `PanelAjaxDatatableView`, CSP estricto sin handlers inline, Apache ECharts, paleta por script y exposición con IAP + Cloud Armor |
 | **Captura de errores** | [references/error-capture.md](references/error-capture.md) | Captura centralizada multi-cliente (backend, SPA, extensión), worker firmado con HMAC, sanitización server-side, presupuestos de incidentes y retención |
+| **Integraciones, MCP, OAuth 2.1 y Webhooks** | [references/integrations-mcp-oauth-webhooks.md](references/integrations-mcp-oauth-webhooks.md) | Evaluación continua (MCP solo lectura, catálogo OpenAPI, webhooks *lazy*, feature flag), titularidad de tokens, OAuth 2.1 + PKCE `S256`, `PROXY_HOPS`, anti-SSRF/DNS Rebinding, `Idempotency-Key` y auditoría `401` |
 | **Contrato E2E** | [references/e2e-fixtures-contract.md](references/e2e-fixtures-contract.md) | Sincronización de respuestas API con fixtures E2E de frontends hermanos, `manifest.json`, anonimización y checklist de PR |
 
 ---
@@ -77,7 +79,8 @@ Olvidar un paso produce 404, permisos inexistentes en roles o tablas faltantes e
 - [ ] **Señales:** conectar `register_model_signals(self.name)` en `AppConfig.ready()`.
 - [ ] **Panel interno:** agregar vistas en `<app>/views/panel/`, rutas en `<app>/paths/panel.py` e
   ítem de sidebar si requiere gestión interna.
+- [ ] **Evaluación de integraciones:** decidir explícitamente si expone herramientas solo lectura en MCP, entra en catálogo OpenAPI filtrado (etiquetas en español + test de lista blanca), emite eventos webhook *lazy* vía `transaction.on_commit` o requiere feature flag compartido back/front.
 - [ ] **Tests y migraciones:** registrar factories en `<app>/tests/conftest.py`, añadir rutas al test
-  de esquema OpenAPI y verificar `python manage.py makemigrations --check --dry-run`.
+  de esquema OpenAPI (`--fail-on-warn`) y verificar `python manage.py makemigrations --check --dry-run`.
 - [ ] **Despliegue:** apps de tenant requieren `migrate_schemas` completo (sin `--shared`); actualizar
   fixtures E2E del frontend hermano si cambia el contrato de la API.

@@ -16,7 +16,7 @@ Fuente única de verdad con las convenciones de arquitectura, patrones técnicos
 | Skill | Perfil | Cuándo se usa |
 |---|---|---|
 | [`django-core`](skills/django-core/SKILL.md) | **Obligatorio** | Todos los proyectos Django: estilo Python/Ruff, modelos `BaseV3`, serializers, viewsets, servicios, señales, helpers, admin, tests/factories, búsqueda Postgres, eager loading, Excel (`polars+xlsxwriter+COPY` + guía de migración), PDF (WeasyPrint), tablas derivadas, Docker optimizado (local/Cloud Run/Proxmox), GCP/deploy, inicialización, commands, git/PRs y dependencias. |
-| [`django-api-saas`](skills/django-api-saas/SKILL.md) | **Aditivo (API/SaaS)** | APIs 100%, multi-tenant (`django-tenants`), `HasRolePermission`, WebSockets/Daphne, `/panel/` interno con CSP + ECharts, captura de errores y contratos E2E. |
+| [`django-api-saas`](skills/django-api-saas/SKILL.md) | **Aditivo (API/SaaS)** | APIs 100%, multi-tenant (`django-tenants`), `HasRolePermission`, WebSockets/Daphne, `/panel/` interno con CSP + ECharts, captura de errores, integraciones MCP/M2M, OAuth 2.1 + PKCE, webhooks anti-SSRF, idempotencia y contratos E2E. |
 | [`django-monolith`](skills/django-monolith/SKILL.md) | **Aditivo (Monolito)** | Monolitos Django + HTMX: templates, ciclo de vida JS (`MyApp`), DataTables, vistas/forms/CRUD, modales, CSS/theming + responsive + entity badges, Select2, sidebar, status register, Google Maps, Driver.js tours, reportes jerárquicos y permisos monolito. |
 | [`django-library`](skills/django-library/SKILL.md) | **Aditivo (Librería)** | Librerías Python/Django reutilizables como `django-general-utils` (tests SQLite in-memory, matriz de compatibilidad Python/Django, shims PEP 562, dry-run en consumidores). |
 

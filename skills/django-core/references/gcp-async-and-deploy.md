@@ -11,7 +11,10 @@ Esta guía define los estándares de infraestructura y ejecución en Google Clou
 | Arquitectura del proyecto | Servidor estándar | Por qué |
 |---|---|---|
 | **100 % HTTP síncrono** (REST API sin WebSockets, o monolito HTMX sin Channels) — **default** | **Gunicorn (WSGI)** con workers síncronos (`--workers N`) | Bajo ASGI (Daphne), Django ejecuta toda vista síncrona dentro de `sync_to_async(thread_sensitive=True)`, lo que serializa todas las requests en **un único hilo por proceso**. Síntoma real medido en Cloud Run: CPU al 40–45 % con p95/p99 de 15–25 s. Con Gunicorn (procesos independientes), el paralelismo real entre cores redujo p50 de 1.100 ms a 490 ms y máx de 7.200 ms a 1.500 ms. |
-| **Usa WebSockets / Django Channels reales** (`CHANNEL_LAYERS` + `consumers.py` + `websocket_urlpatterns`) | **Daphne (ASGI)** | Gunicorn WSGI no sirve WebSockets. Si bajo carga HTTP aparece el síntoma de cola de un solo hilo, separar en **dos servicios** (recomendación oficial de Channels): Gunicorn para HTTP y Daphne solo para `/ws/...`. No separar sin medir primero. |
+| **WebSockets delegados a gateway dedicado** (p. ej. Go + PostgreSQL `LISTEN/NOTIFY` sin Redis) | **Gunicorn (WSGI)** con `--worker-class gthread` y `CONN_MAX_AGE = 0` | Django vuelve a atender 100 % HTTP sin carga de sockets largos. Dimensionar exactamente **`max_instances × workers × threads <= max_connections`** de la BD para no agotar conexiones. |
+| **WebSockets / Django Channels servidos por Django** (`CHANNEL_LAYERS` + `consumers.py` + `websocket_urlpatterns`) | **Daphne (ASGI)** | Gunicorn WSGI no sirve WebSockets. Si bajo carga HTTP aparece el síntoma de cola de un solo hilo, separar en **dos servicios** (recomendación oficial de Channels): Gunicorn para HTTP y Daphne solo para `/ws/...`. No separar sin medir primero. |
+
+> **Paridad estricta del comando del servidor:** mantener exactamente el mismo comando Gunicorn WSGI (sin referencias heredadas a ASGI/Daphne/Uvicorn) en `Dockerfile`, scripts de despliegue y `docker-compose.production.yml` cuando Django no sirva WebSockets directamente.
 
 ### Dimensionamiento en Cloud Run y `CONN_MAX_AGE`
 

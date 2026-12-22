@@ -248,9 +248,9 @@ Diferencias clave respecto a Cloud Run cuando el despliegue vive en una VM / LXC
 
 | Parámetro | Recomendación | Por qué |
 |---|---|---|
-| **Servidor** | **Gunicorn WSGI** si es sync; **Daphne ASGI** solo si usa WebSockets | Django envuelve vistas sync en ASGI con `thread_sensitive=True` (serializa el proceso). |
+| **Servidor** | **Gunicorn WSGI (`gthread`)** si es sync o si WebSockets van a un gateway dedicado (p. ej. Go + `LISTEN/NOTIFY`); **Daphne ASGI** solo si Django sirve WebSockets | Django envuelve vistas sync en ASGI con `thread_sensitive=True` (serializa el proceso). Mantener paridad exacta del comando en `Dockerfile`, scripts de despliegue y `docker-compose.production.yml`. |
 | **`--workers`** | Cloud Run (1–2 vCPU): `2` (con `GUNICORN_WORKERS` por env). Proxmox (N vCPU): `min(2 * vCPU + 1, límite de RAM / ~250 MB)` | Cada worker duplica la memoria base de Python + Django; dimensionar primero por RAM y `max_connections` de Postgres. |
-| **`--threads`** | `2`–`4` con `--worker-class gthread` | Aprovecha espera de I/O (DB, APIs externas) sin duplicar memoria por worker. |
+| **`--threads` y `CONN_MAX_AGE`** | `2`–`4` con `--worker-class gthread` y `CONN_MAX_AGE=0` cuando el techo de BD es ajustado o hay gateway WS dedicado | Aprovecha espera de I/O sin duplicar memoria; respetar **`max_instances × workers × threads <= max_connections`** de la BD. |
 | **`--worker-tmp-dir /dev/shm`** | Siempre en Linux/Docker | Evita bloqueos del heartbeat de Gunicorn por latencia de disco en overlayfs. |
 | **`--max-requests` + `--max-requests-jitter`** | `1000` + `100` | Recicla workers periódicamente mitigando fragmentación de memoria o fugas lentas de librerías C (Pillow, WeasyPrint, GDAL) sin reiniciar todos a la vez. |
 | **`--preload`** | **Evitar** si hay conexiones DB/TLS abiertas al importar módulos | Preload puede compartir file descriptors de sockets entre forks si algún código inicializa clientes en import time. |
@@ -266,4 +266,5 @@ Diferencias clave respecto a Cloud Run cuando el despliegue vive en una VM / LXC
 - [ ] Herramientas pesadas (MJML/Node, Chromium/Playwright) aisladas en targets separados (`runner-worker`, `runner-browser`).
 - [ ] En Cloud Build: `--provenance=false` y caché de registry activo.
 - [ ] Imágenes, contenedores y volúmenes Docker temporales/paralelos (worktrees, tests aislados, dry-runs) eliminados al finalizar la tarea.
+- [ ] Paridad estricta del comando Gunicorn/Daphne entre `Dockerfile`, scripts de despliegue y `docker-compose.production.yml` (sin referencias heredadas a ASGI/Daphne si WebSockets van en gateway dedicado).
 - [ ] En Proxmox: rotación de logs (`max-size`/`max-file`), Postgres sin puerto público `0.0.0.0`, volumen nombrado `pgdata`, `shm_size` configurado y `migrate` fuera del `CMD`.

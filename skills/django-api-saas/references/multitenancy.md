@@ -238,3 +238,5 @@ def TenantFeatureRequired(field_name):
   y condicionar el menú con `{% if TENANT.<feature>_enabled %}`.
 - **Límite de `urls.py`:** el ruteo de Django es estático por proceso; nunca condicionar `include()`
   por tenant. Las URLs permanecen registradas y el mixin/permission devuelve `404`.
+- **Evaluación continua:** al diseñar cualquier funcionalidad nueva, evaluar explícitamente si
+  requiere un feature flag compartido entre backend y frontend (ver [integrations-mcp-oauth-webhooks.md](integrations-mcp-oauth-webhooks.md) § 1).

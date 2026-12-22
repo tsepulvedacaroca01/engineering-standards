@@ -46,6 +46,16 @@ class OrderViewSet(
 | `exclude_action_permission = ["list", "retrieve"]` | Excluye esas acciones | Omite el check de rol (mantiene `IsAuthenticated`) |
 | `exclude_action_permission = ["__all__"]` | Excluye el ViewSet completo | Omite el check de rol en todo el ViewSet |
 
+### Presupuesto de permisos en JWT (`shared_action_permissions`)
+
+El access token viaja en cookie/header y tiene un presupuesto de tamaño acotado. Al agregar acciones
+auxiliares (`retrieve`, `overview`, `rotate`, `revoke`, `deliveries`, etc.), **no** crear permisos
+independientes innecesarios:
+- Mapear cada acción auxiliar a su permiso base mediante `shared_action_permissions` (y excluir las
+  estrictamente personales o de lectura sin rol vía `exclude_action_permission`).
+- Validar en herramientas internas y servidores MCP contra los **códigos reales registrados** en
+  `endpoint_registry`, nunca contra cadenas de permiso asumidas o duplicadas.
+
 ### Migraciones de otorgamiento automático al agregar acciones nuevas
 
 Cuando se agrega una acción nueva ligada a una pantalla ya existente (p. ej. `overview` o métricas
