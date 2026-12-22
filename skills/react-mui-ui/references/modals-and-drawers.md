@@ -22,6 +22,9 @@ openModal(<EntityModal pk="123" />)
 
 - **Apilables:** abrir un modal desde dentro de otro lo apila encima; `closeModal()` cierra solo el
   último sin perder scroll ni estado del inferior.
+- **Modales encadenados (creación → confirmación / exhibición de secreto único):** evitar el destello
+  del modal anterior al cerrar; reemplazarlo atómicamente en Redux o transicionar dentro del mismo
+  flujo en lugar de apilar ambos y desmontar el anterior visible por detrás.
 - **Salir de la pila:** si un modal abre un panel global fuera de la pila, usar `closeAllModal()`.
 - **Todo `<Link>` dentro de un modal debe cerrarlo al navegar** (los modales viven en Redux, no en el
   árbol de la ruta): cerrar en `onClick` solo si no es clic modificado (`!opensInNewTab(e)`), para que

@@ -138,7 +138,7 @@ En Next.js 16+, `apps/<app>/proxy.ts` actúa como proxy/middleware de borde ante
    - Verifica la cookie `access` (ES256 con `JWT_PUBLIC_KEY` o HS256 en desarrollo). Si expiró y existe `refresh`, refresca contra el backend con `singleFlight` (evita tormentas de refresh concurrentes) y reescribe ambas cookies.
    - Si no hay sesión válida en ruta protegida → redirect 307 a `/acceder?next=<ruta>`.
 3. **RBAC por permiso (`ROUTE_PERMISSION_RULES`):**
-   - Derivado automáticamente de la configuración de navegación (`navConfig.ts`) + `UNLISTED_ROUTE_PERMISSION_RULES` (para rutas sin ítem en sidebar).
+   - Toda ruta nueva declara sus permisos en `navConfig.ts` (o `UNLISTED_ROUTE_PERMISSION_RULES` si no aparece en sidebar), de modo que `ROUTE_PERMISSION_RULES` se mantenga alineado 1:1.
    - Los permisos llegan comprimidos en el claim JWT (`deflate-raw` + `base64url`) y coinciden 1:1 con los `operation_id` del backend.
    - Sin permiso suficiente → **404** (nunca 403, evita enumeración de rutas).
 4. **Cuenta restringida por plan (`plan_access_only`):**

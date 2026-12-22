@@ -104,6 +104,8 @@ export default function isQueryNavigating(isFetching: boolean, currentData: unkn
 }
 ```
 
+- **Flujos sensibles al parámetro actual y permisos:** en pantallas como consentimiento OAuth, consumir siempre `currentData` (nunca `data` cacheado) para evitar mostrar resultados de una solicitud previa. Cuando falte permiso de lectura, pasar `{ skip: !canRead }` al hook RTK Query para no disparar respuestas `403` innecesarias.
+
 ---
 
 ## 3. Estructura de endpoints, `transformResponse` y tags
@@ -189,7 +191,7 @@ export type WithAPIv1OrderProps = ConnectedProps<typeof withAPIv1Order>;
    - `customParams.query` se serializa con `queryToString()` (formato esperado por `DynamicFieldsMixin`).
    - En JSON/GET usa `paramsSerializer: { indexes: true }`, generando `?status__in[0]=A&status__in[1]=B` (formato requerido por `BackendFilter` en Django). Pasar siempre arrays nativos, nunca unir con comas.
 4. **Multipart condicional:** cuando `contentType: 'multipart/form-data'`, convierte el payload con `multipart-object` (`toFormData(values, { separator: 'mixedDot' })`) y usa `paramsSerializer: { indexes: null }`. En mutations con archivos opcionales, fijar `contentType` solo si hay archivo.
-5. **Descargas binarias (`responseType: 'blob'`):** si un endpoint de descarga falla (401/400/500), decodificar el `Blob` de error a JSON antes de evaluar `code === 'token_not_valid'` o retornar `error.data`.
+5. **Descargas binarias (`responseType: 'blob'`):** usar siempre RTK Query (`axiosBaseQuery` con `responseType: 'blob'`) para toda descarga autenticada, **nunca `fetch` manual**. Si un endpoint de descarga falla (401/400/500), decodificar el `Blob` de error a JSON antes de evaluar `code === 'token_not_valid'` o retornar `error.data`.
 6. **Refresco automático ante 401 (`code === 'token_not_valid'`):**
    - **Trampa crítica:** nunca decidir SSR vs navegador con `if (ctx)`: `next-redux-wrapper` construye el store del navegador con `ctx = {}` (truthy). Usar siempre **`typeof window === 'undefined'`**.
    - **Navegador:** llama a `refreshAccessToken()` (`/_auth/refresh`, con single-flight + Web Lock entre pestañas; la cookie `refresh` es HttpOnly).

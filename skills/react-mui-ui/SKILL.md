@@ -32,7 +32,7 @@ Consultar la referencia específica **antes** de escribir código nuevo o modifi
 | **Modales y drawers** | [references/modals-and-drawers.md](references/modals-and-drawers.md) | Pila LIFO en Redux, `ModalTemplate`, `ModalHeader`/`Footer`/`Form`, `ConfirmModal`, `useGuardedClose`, `DrawerTemplate`, `SweetAlert` perezoso, `check:modals` |
 | **Formularios y autoguardado** | [references/form-inputs-and-autosave.md](references/form-inputs-and-autosave.md) | Catálogo de inputs Formik (`React.memo` + props estables), `RutField`, `LazyDatePicker`, `AutocompleteServerSide`, `FormErrorFocus`, `useAutosave` + `useEffectEvent` |
 | **Detalle, visores y gráficos** | [references/detail-pages-and-viewers.md](references/detail-pages-and-viewers.md) | `DetailLayout`, `TabLayout`, `SectionCard`, `InfoRow`, `BackLink`, `TabWorkspace`, edición `form-page`, visores PDF/DOCX/Excel/Imagen/Texto, Highcharts oscuro |
-| **Revisión UX, RBAC y tours** | [references/ux-review-and-rbac.md](references/ux-review-and-rbac.md) | Matriz 4 vistas (claro/oscuro × 1280/375), teclado, `check:ux`, `<PermissionGate>`, `usePermissions`, sincronía Redux ↔ JWT, tours `react-joyride` y `check:tours` |
+| **Revisión UX, RBAC y tours** | [references/ux-review-and-rbac.md](references/ux-review-and-rbac.md) | Matriz 4 vistas (claro/oscuro × 1280/375), teclado, `check:ux`, `<PermissionGate>`, `usePermissions`, sincronía Redux ↔ JWT, UI de integraciones y consentimiento OAuth 2.1, tours `react-joyride` y `check:tours` |
 
 ---
 

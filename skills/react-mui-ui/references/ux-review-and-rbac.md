@@ -85,7 +85,9 @@ comentario `// keep-ux: <motivo>`.
   (`{ skip: !canViewOverview }`) para **no disparar 403 innecesarios**, o combinar rol + propiedad
   del registro (`canEdit && record.is_editable !== false`).
 - **Reglas clave:**
-  - Gatear cada acción **individualmente** (nunca un solo gate para botones con permisos distintos).
+  - Gatear cada acción **individualmente** (nunca un solo gate para botones con permisos distintos) e incluir los permisos de toda ruta nueva en `navConfig.ts` (o `UNLISTED_ROUTE_PERMISSION_RULES`).
+  - Respetar RBAC granular en acciones de fila: ocultar o deshabilitar la rotación de tokens ajenos y cualquier acción sin permiso correspondiente.
+  - Usar `{ skip: !canRead }` en hooks RTK Query cuando falte permiso de lectura para evitar respuestas `403` innecesarias.
   - Un elemento sin permiso se **oculta por completo** (no se deja visible deshabilitado).
   - La UI **no es** la barrera de seguridad: el backend valida permisos en cada endpoint (403/404).
 
@@ -136,3 +138,19 @@ persistido por usuario en backend (`tour_key`, `status`, `tour_version`, `last_s
 - **Mantenimiento obligatorio:** tocar una pantalla con `data-tour` obliga a revisar su tour en el
   mismo cambio y subir `version` si el cambio es material. Validar con `pnpm run check:tours` (cruza
   destinos, huérfanos, registro y botones) y `pnpm run check:tours:changes -- --base=HEAD`.
+
+---
+
+## 4. Integraciones y OAuth 2.1 seguro en UI
+
+- **Guías de conexión sin tokens en chat:** en instructivos y pantallas de configuración para
+  usuarios o agentes, **nunca** indicar que peguen tokens en un chat o prompt; recomendar siempre
+  OAuth 2.1 o configuración en un archivo JSON local.
+- **Pantallas de consentimiento OAuth 2.1:**
+  - Usar **`currentData`** (nunca `data` cacheado) para evitar mostrar datos de una autorización
+    previa mientras carga la solicitud actual.
+  - Validar estrictamente el protocolo antes de llamar `window.location.assign(...)`, tanto en
+    autorización como en denegación: permitir solo **`https:`** (o **`http:`** únicamente en
+    `localhost` / `127.0.0.1`). **Jamás** redirigir usando `redirect_uri` crudo del query string.
+  - Advertir explícitamente al usuario cuando el cliente OAuth fue registrado dinámicamente por un
+    tercero.

@@ -1,7 +1,8 @@
 # Tablas Avanzadas (`AdvancedTable`) y Sistema de Filtros
 
 Estándar completo para construir listados paginados, filtrables, ordenables, seleccionables y
-reordenables con Material UI v9, `nuqs` y RTK Query.
+reordenables con Material UI v9, `nuqs` y RTK Query. Toda tabla administrativa nueva **debe** usar
+`AdvancedTable` + `TableFilterBar` (nunca tablas o filtros ad-hoc).
 
 ---
 
@@ -165,6 +166,7 @@ solo `PermissionGate`. Usar `<RowActions rowLabel={row.name} items={[...]} />`:
 - En filtros tipo 5, mostrar `CircularProgress` en el `endAdornment` con `isFetching`, y skeletons
   solo cuando `options.length === 0` (evita parpadeo al refinar búsqueda).
 - En `MultiChoiceFilter`, el trigger resume `Primera opción +N` y envía parámetros repetidos en URL.
+- **Etiquetas legibles en español obligatorias:** en filtros, opciones de selección y chips activos (`ActiveFilterChips`), mostrar siempre etiquetas comprensibles en español — nunca claves internas de módulos, rutas o enums crudos.
 
 ---
 
