@@ -64,6 +64,9 @@ Este repositorio es **público**. Antes de hacer `git push` o aprobar un PR, ver
    npx skills update
    ```
    Si un proyecto tiene configurado `scripts/check_standards_sync.py`, los demás miembros recibirán un aviso automático (1 vez cada 24h) la próxima vez que trabajen.
+5. **Aprobación explícita del usuario y recomendaciones del agente:**
+   - Ningún agente de IA debe modificar `engineering-standards` ni propagar actualizaciones sobre la instalación global (`./install.sh` o `engineering-standards-sync`) sin **aprobación explícita del usuario**.
+   - **El agente de turno puede recomendar actualizaciones** de forma proactiva cuando identifique un patrón transversal reutilizable, un hallazgo recurrente o un desfase entre el repositorio y `~/.gemini/config/skills/`, detallando la propuesta para que el usuario decida si aprobarla.
 
 ---
 

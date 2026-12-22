@@ -1,6 +1,6 @@
 # MCPs Recomendados y Compatibilidad Multi-Agente
 
-> Guía para equipar el entorno de desarrollo con los servidores **MCP (Model Context Protocol)** de mayor retorno sobre proyectos Django y garantizar que `django-standards` funcione sin fricción en **Codex, Gemini / Antigravity, Claude Code, Cursor** y cualquier otro agente compatible con `AGENTS.md` / Agent Skills.
+> Guía para equipar el entorno de desarrollo con los servidores **MCP (Model Context Protocol)** de mayor retorno sobre proyectos Django y garantizar que `engineering-standards` funcione sin fricción en **Codex, Gemini / Antigravity, Claude Code, Cursor** y cualquier otro agente compatible con `AGENTS.md` / Agent Skills.
 >
 > **Regla de presupuesto de tokens:** no instalar decenas de MCPs innecesarios (cada servidor añade definiciones de herramientas al contexto). Mantener solo los 3 esenciales + opcionales puntuales.
 
@@ -110,14 +110,14 @@ Para evitar que el agente dependa de memoria desactualizada con Django 6 / Polar
 
 ---
 
-## 4. Matriz de compatibilidad multi-agente de `django-standards`
+## 4. Matriz de compatibilidad multi-agente de `engineering-standards`
 
 El repositorio está diseñado para funcionar sin cambios en todos los agentes actuales y futuros:
 
 | Agente | Archivo de entrada del proyecto | Descubrimiento global de skills | Notas clave |
 |---|---|---|---|
 | **Codex CLI** | `AGENTS.md` | `~/.agents/skills/` (nativo) y `~/.codex/skills/` | `install.sh` enlaza ambos cuando corresponde. |
-| **Gemini / Antigravity** | `AGENTS.md` (límite duro **24 KB**) | `~/.gemini/config/skills/` (symlink a `~/.agents/skills/`) | Mantener `AGENTS.md` < 12 KB evita truncamiento silencioso. |
+| **Gemini / Antigravity** | `AGENTS.md` (límite duro **24 KB**) | `~/.gemini/config/skills/` (copia física sincronizada por `install.sh`, sin symlinks hacia el repo) | Evita `Permission denied` por frontera de protección en `read_file(...)` y mantiene `AGENTS.md` < 12 KB. |
 | **Claude Code** | `CLAUDE.md` (1 línea: `@AGENTS.md`) | `~/.claude/skills/` (symlink a `~/.agents/skills/`) | Cero divergencia con `AGENTS.md`. |
 | **Cursor** | `AGENTS.md` | `~/.agents/skills/` y `~/.cursor/skills/` | No crear reglas duplicadas en `.cursor/rules/*.mdc` para convenciones transversales. |
-| **Otros (OpenCode, Windsurf, Copilot, Cline, Zed)** | `AGENTS.md` | `~/.agents/skills/` (estándar abierto Agent Skills) | Compatible también vía `npx skills add <ORG>/django-standards -g -y`. |
+| **Otros (OpenCode, Windsurf, Copilot, Cline, Zed)** | `AGENTS.md` | `~/.agents/skills/` (estándar abierto Agent Skills) | Compatible también vía `npx skills add <ORG>/engineering-standards -g -y`. |

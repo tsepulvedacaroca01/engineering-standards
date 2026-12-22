@@ -21,17 +21,39 @@ done
 
 # Directorios destino donde cada agente descubre skills globales.
 # ~/.agents/skills es el directorio canónico (leído nativamente por Codex y agentes compatibles).
-AGENT_DIRS=(
+# ~/.gemini/config/skills (Gemini/Antigravity) recibe copias físicas reales, sin symlinks hacia
+# este repo, para evitar el bloqueo por frontera de protección del sistema en read_file(...).
+SYMLINK_AGENT_DIRS=(
   "$HOME/.claude/skills"
+)
+COPY_AGENT_DIRS=(
   "$HOME/.gemini/config/skills"
 )
 
 if [[ "$ALL_AGENTS" -eq 1 || -d "$HOME/.codex" ]]; then
-  AGENT_DIRS+=("$HOME/.codex/skills")
+  SYMLINK_AGENT_DIRS+=("$HOME/.codex/skills")
 fi
 if [[ "$ALL_AGENTS" -eq 1 || -d "$HOME/.cursor" ]]; then
-  AGENT_DIRS+=("$HOME/.cursor/skills")
+  SYMLINK_AGENT_DIRS+=("$HOME/.cursor/skills")
 fi
+
+sync_skill_copy() {
+  local src="$1"
+  local dst="$2"
+
+  if [[ -L "$dst" ]]; then
+    rm -f "$dst"
+  fi
+
+  if command -v rsync >/dev/null 2>&1; then
+    mkdir -p "$dst"
+    rsync -a --delete "$src/" "$dst/"
+  else
+    rm -rf "$dst"
+    mkdir -p "$dst"
+    cp -R "$src/." "$dst/"
+  fi
+}
 
 if [[ ! -d "$SKILLS_SRC" ]]; then
   echo "Error: no existe $SKILLS_SRC" >&2
@@ -47,26 +69,48 @@ done
 if [[ "$MODE" == "check" ]]; then
   missing=0
   for name in "${skill_names[@]}"; do
-    for dir in "$CANONICAL_DIR" "${AGENT_DIRS[@]}"; do
+    for dir in "$CANONICAL_DIR" "${SYMLINK_AGENT_DIRS[@]}"; do
       target="$dir/$name"
       if [[ ! -e "$target/SKILL.md" ]]; then
         echo "FALTA: $target"
         missing=1
       fi
     done
+    for dir in "${COPY_AGENT_DIRS[@]}"; do
+      target="$dir/$name"
+      if [[ -L "$target" ]]; then
+        echo "SYMLINK (Antigravity requiere copia física): $target"
+        missing=1
+      elif [[ ! -f "$target/SKILL.md" ]]; then
+        echo "FALTA: $target"
+        missing=1
+      elif ! diff -rq "$SKILLS_SRC/$name" "$target" >/dev/null 2>&1; then
+        echo "DESFASADA (requiere ./install.sh): $target"
+        missing=1
+      fi
+    done
   done
   if [[ "$missing" -eq 0 ]]; then
-    echo "OK: ${#skill_names[@]} skills de engineering-standards enlazadas correctamente."
+    echo "OK: ${#skill_names[@]} skills de engineering-standards instaladas y sincronizadas correctamente."
   fi
   exit "$missing"
 fi
 
 if [[ "$MODE" == "uninstall" ]]; then
   for name in "${skill_names[@]}"; do
-    for dir in "$CANONICAL_DIR" "${AGENT_DIRS[@]}"; do
+    for dir in "$CANONICAL_DIR" "${SYMLINK_AGENT_DIRS[@]}"; do
       if [[ -L "$dir/$name" ]]; then
         rm "$dir/$name"
         echo "Eliminado enlace: $dir/$name"
+      fi
+    done
+    for dir in "${COPY_AGENT_DIRS[@]}"; do
+      if [[ -L "$dir/$name" ]]; then
+        rm -f "$dir/$name"
+        echo "Eliminado enlace: $dir/$name"
+      elif [[ -d "$dir/$name" ]]; then
+        rm -rf "$dir/$name"
+        echo "Eliminada copia: $dir/$name"
       fi
     done
   done
@@ -76,7 +120,7 @@ if [[ "$MODE" == "uninstall" ]]; then
 fi
 
 mkdir -p "$CANONICAL_DIR" "$BIN_DIR"
-for dir in "${AGENT_DIRS[@]}"; do
+for dir in "${SYMLINK_AGENT_DIRS[@]}" "${COPY_AGENT_DIRS[@]}"; do
   mkdir -p "$dir"
 done
 
@@ -85,8 +129,11 @@ for name in "${skill_names[@]}"; do
   canonical_link="$CANONICAL_DIR/$name"
 
   ln -sfn "$src" "$canonical_link"
-  for dir in "${AGENT_DIRS[@]}"; do
+  for dir in "${SYMLINK_AGENT_DIRS[@]}"; do
     ln -sfn "$canonical_link" "$dir/$name"
+  done
+  for dir in "${COPY_AGENT_DIRS[@]}"; do
+    sync_skill_copy "$src" "$dir/$name"
   done
   echo "  [OK] $name"
 done
@@ -102,8 +149,11 @@ printf '%s\n' "$REPO_DIR" > "$HOME/.agents/.django-standards-path"
 
 echo ""
 echo "Instaladas ${#skill_names[@]} skills desde $REPO_DIR"
-echo "  Canónico:  $CANONICAL_DIR"
-for dir in "${AGENT_DIRS[@]}"; do
-  echo "  Agente:    $dir"
+echo "  Canónico:        $CANONICAL_DIR"
+for dir in "${SYMLINK_AGENT_DIRS[@]}"; do
+  echo "  Agente (link):   $dir"
 done
-echo "  Comandos:  $BIN_DIR/engineering-standards-sync (alias: django-standards-sync)"
+for dir in "${COPY_AGENT_DIRS[@]}"; do
+  echo "  Agente (copia):  $dir"
+done
+echo "  Comandos:        $BIN_DIR/engineering-standards-sync (alias: django-standards-sync)"

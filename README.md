@@ -57,7 +57,7 @@ Fuente única de verdad con las convenciones de arquitectura, patrones técnicos
 
 Cuando se actualiza este repositorio, **todos los proyectos (Django, Go, React y Flutter) absorben el cambio sin duplicar docs ni abrir PRs de sincronización**.
 
-### Opción A — Clon Git + symlinks (recomendada, cero dependencia de Node)
+### Opción A — Clon Git + instalador (recomendada, cero dependencia de Node)
 
 ```bash
 git clone https://github.com/tsepulvedacaroca01/engineering-standards.git ~/Proyectos/engineering-standards
@@ -65,11 +65,17 @@ cd ~/Proyectos/engineering-standards
 ./install.sh              # o ./install.sh --all-agents (incluye ~/.codex y ~/.cursor)
 ```
 
-Sincronizar actualizaciones en 1 segundo:
+- **Symlinks:** `~/.agents/skills/`, `~/.claude/skills/`, `~/.codex/skills/` y `~/.cursor/skills/` enlazan simbólicamente hacia este repositorio.
+- **Copia física para Antigravity / Gemini:** `~/.gemini/config/skills/<skill>` recibe una **copia real sincronizada** (`rsync -a --delete`, o copia equivalente si no existe `rsync`), nunca symlinks hacia este repo. Así se evita el error de frontera de protección del sistema (`Permission denied for read_file(...). Matches hardcoded system protection boundary rule.`) y el repo Git queda desacoplado de la configuración activa del agente.
+
+Sincronizar y re-copiar actualizaciones tras bajar cambios en el repo:
 
 ```bash
-engineering-standards-sync
+engineering-standards-sync   # ejecuta git pull --ff-only y luego ./install.sh
+./install.sh --check         # verifica symlinks, copias físicas y ausencia de desfases
 ```
+
+> **Gobernanza de actualizaciones:** toda actualización de `engineering-standards` o de la instalación global de skills (`./install.sh` / `engineering-standards-sync`) **debe ser aprobada explícitamente por el usuario**. El agente de turno **puede recomendar actualizaciones** cuando detecte patrones transversales reutilizables o desfases de instalación, esperando confirmación explícita antes de aplicarlas.
 
 ### Opción B — Vía `skills` CLI (compatible con `npx skills`)
 

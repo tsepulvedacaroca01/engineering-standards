@@ -17,6 +17,7 @@ import time
 from pathlib import Path
 
 CANONICAL_SKILLS_DIR = Path.home() / ".agents" / "skills"
+GEMINI_SKILLS_DIR = Path.home() / ".gemini" / "config" / "skills"
 PATH_POINTERS = (
     Path.home() / ".agents" / ".engineering-standards-path",
     Path.home() / ".agents" / ".django-standards-path",
@@ -130,6 +131,24 @@ def main() -> int:
         )
 
         return 1 if os.environ.get("STANDARDS_STRICT") == "1" else 0
+
+    if GEMINI_SKILLS_DIR.is_dir():
+        symlinked_gemini = [
+            name
+            for name in required
+            if (GEMINI_SKILLS_DIR / name).is_symlink()
+        ]
+
+        if symlinked_gemini:
+            print(
+                "\n⚠️  Las siguientes skills en ~/.gemini/config/skills/ siguen como symlink: "
+                + ", ".join(symlinked_gemini),
+                file=sys.stderr,
+            )
+            print(
+                "   Ejecuta `./install.sh` para reemplazarlas por copias físicas compatibles con Antigravity.\n",
+                file=sys.stderr,
+            )
 
     repo_dir = find_standards_repo()
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Actualiza engineering-standards desde origin/main y re-enlaza todas las skills.
+# Actualiza engineering-standards desde origin/main y re-enlaza / sincroniza copias físicas de todas las skills mediante install.sh.
 set -euo pipefail
 
 SOURCE="${BASH_SOURCE[0]}"
