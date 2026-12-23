@@ -57,6 +57,9 @@ Usar `ColorScheme.fromSeed(...)` para `AppTheme.light` y `AppTheme.dark`.
 3. **Un campo por `BlocBuilder`:** usar `buildWhen: (p, c) => p.getOrders != c.getOrders` y `switch` exhaustivo sobre `FetchStatus<T>`.
 4. **Efectos secundarios:** usar `BlocListener` (o `BlocConsumer`) para `SnackBar`, `showDialog` y navegación, nunca dentro de `builder:`.
 5. **Pattern matching Dart 3:** extraer datos de `FetchFulfilledStatus` de forma segura con `if (state.getOrders case FetchFulfilledStatus<PaginationResponse<OrderListItem>>(:final data, :final queryParameters))`.
+6. **Sincronización de preferencias en `StatefulWidget` (`didUpdateWidget` + `SegmentedButton`):**
+   - Cuando una pantalla o subvista copia props derivadas de un `Cubit`/`Bloc` a estado local en `initState()`, implementar siempre `didUpdateWidget()` para resincronizarlas si el padre reconstruye con nuevos valores y recargar preferencias al regresar de rutas hijas (`Navigator.push(...).then(...)`).
+   - En preferencias acopladas con `SegmentedButton` (donde tocar el segmento ya seleccionado no dispara `onSelectionChanged`), mantener la coherencia bidireccional en el `Cubit`: si activar un modo fuerza implícitamente un valor del `SegmentedButton`, actualizar ambos valores juntos; y si el usuario elige otro segmento incompatible, restablecer el modo conflictivo automáticamente.
 
 ---
 
