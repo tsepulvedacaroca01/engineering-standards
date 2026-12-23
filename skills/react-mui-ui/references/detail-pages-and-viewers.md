@@ -47,7 +47,23 @@ libs/pages/src/<domain>/[uuid]/types.ts      ← FieldSelector + tipo si el comp
   `sessionStorage` y reemplazar la entrada del historial al pulsar `‹` / `›` para que `BackLink` siga
   volviendo a la lista con sus filtros.
 
-### 1.3 Página de edición tipo formulario (`form-page`)
+### 1.3 Persistencia en URL de pestañas y sub-pestañas (`nuqs`)
+
+Para que recargar la página (F5) o compartir un enlace conserve exactamente la vista visual:
+
+- **Obligatorio en toda pestaña navegable:** todo `<Tabs>`, `DetailLayout`, sub-pestaña de tarjeta
+  (p. ej. origen de auditoría, modo de guía, sección de configuración) y conmutador de vista
+  (`Detalle` / `Agrupado`) debe sincronizar su valor en query params con `nuqs` (nunca solo en
+  `React.useState`).
+- **Limpieza de parámetros secundarios:** al cambiar la pestaña principal, limpiar los parámetros
+  pertenecientes a las demás pestañas en la misma llamada `setParams` (pasando `null` a sus claves)
+  para mantener URLs limpias y compartibles.
+- **Pestañas sujetas a permisos asíncronos:** mientras cargan los permisos del servidor, no
+  sobrescribir el query param solicitado por la URL; pasar `value={false}` a `<Tabs>` y renderizar
+  un esqueleto hasta confirmar si el usuario tiene acceso (recién entonces aplicar fallback a la
+  pestaña por defecto si no tiene permiso).
+
+### 1.4 Página de edición tipo formulario (`form-page`)
 
 Para entidades administrativas sin panel de actividad (`tab`), **no** usar `TabLayout`:
 - Layout: `Stack spacing={3}` → header propio (`BackLink variant="button"` + título `h4` + chip de

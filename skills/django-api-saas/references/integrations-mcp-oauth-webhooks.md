@@ -17,6 +17,25 @@ para decidir qué puntos de integración aplica:
 | **Webhooks salientes** | ¿Representa un evento de negocio relevante para suscriptores? | Encolar siempre vía `transaction.on_commit(...)` y construir el payload de forma *lazy* (solo si existen suscripciones activas para ese evento y tenant). |
 | **Feature flag compartido** | ¿Es una capacidad modular por plan o contrato? | Declarar un flag explícito en tenant compartido entre backend (404 si apagado) y frontend (ver [multitenancy.md](multitenancy.md) § 6). |
 
+### 1.1 Respuestas MCP informativas y enlaces canónicos del tenant
+
+Toda herramienta MCP de solo lectura debe optimizar la utilidad para el usuario final y evitar que
+el agente derive a sitios externos como enlace principal:
+
+- **Enlace prioritario del tenant (`app_url` / `<plataforma>_url`):** enriquecer las respuestas en
+  lote (1 query batch por tipo de entidad, sin N+1 y dentro del bloque read-only) con la URL directa
+  de la aplicación construida con el **dominio primario real del tenant** (siempre `https://` fuera
+  de desarrollo local).
+- **Enlace externo solo como referencia secundaria:** cuando exista un registro originado en un
+  portal o sistema externo, devolver su URL bajo una clave secundaria explícita (`external_url` /
+  `url_portal_externo`), nunca reemplazando al enlace propio de la aplicación.
+- **Códigos de referencia y contexto completo:** incluir siempre el código de referencia de negocio
+  (`reference_code` de la entidad general, aplicable a todos sus subtipos) junto con los metadatos
+  esenciales (tipo, origen/canal, contraparte, estado, fechas clave y montos cuando apliquen).
+- **Instrucciones en `initialize`:** reforzar en `instructions` del handshake MCP la URL base del
+  espacio de trabajo del tenant, la prioridad del enlace propio y la obligación de citar siempre el
+  código de referencia.
+
 ---
 
 ## 2. Titularidad de tokens personales, políticas por tenant y gestión

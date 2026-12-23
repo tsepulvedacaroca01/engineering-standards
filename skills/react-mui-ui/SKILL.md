@@ -83,6 +83,13 @@ Consultar la referencia específica **antes** de escribir código nuevo o modifi
    - Carga diferida (`next/dynamic`, `ssr: false`) para todo lo pesado que no aparece en el primer
      pintado (pickers dentro de popovers, editores ricos, visores, gráficos, `SweetAlert`, tours).
    - Props estables en inputs (constantes de módulo / `useCallback`) para no romper `React.memo`.
+7. **Persistencia en URL de pestañas y vistas de tabla (`nuqs`):**
+   - Todo `<Tabs>`, `DetailLayout`, sub-pestaña, selector de modo (`Detalle` / `Agrupado`) y estado de
+     filtros, orden y página de una tabla **debe** sincronizarse en la URL con `nuqs` (nunca solo en
+     `useState`), para que recargar (F5) o compartir el enlace preserve exactamente la vista visual.
+   - Al cambiar de pestaña principal, limpiar los query params secundarios de otras pestañas; mientras
+     carguen los permisos de la pestaña pedida por URL, no sobrescribir el parámetro (`value={false}`
+     + esqueleto hasta resolver permisos).
 
 ---
 

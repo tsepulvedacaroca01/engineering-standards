@@ -187,6 +187,9 @@ const queryParsers = {
 
 - **Declarar `queryParsers` fuera del componente** (constante de módulo). Los nombres coinciden 1:1
   con los query params que acepta `filter_fields`/`ordering_fields` del backend.
+- **Tablas dentro de pestañas también viven en URL:** nunca usar `useState` para filtros, orden,
+  página o modo de vista (`Detalle` / `Agrupado`) dentro de una pestaña; al cambiar la pestaña
+  contenedora, limpiar sus parámetros secundarios en la misma llamada `setParams`.
 - **Todo cambio de filtro u ordenamiento resetea `page: 1`** en la misma llamada `setParams`.
 - **No enviar valores vacíos al API:** usar spread condicional `...(params.status ? { status: params.status } : {})`.
 - **`hasActiveFilters`:** incluye todos los filtros (incluidos booleanos con default `false`), excluye
