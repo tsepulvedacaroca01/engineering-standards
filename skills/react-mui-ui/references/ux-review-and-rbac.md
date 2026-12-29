@@ -66,7 +66,7 @@ Reportar revisiones agrupadas por severidad en formato `archivo:línea - problem
   estado vacío/error faltante, `disabled` mudo, hex fijo, Title Case).
 - **Mejora:** pulido (`…`, `tabular-nums`, `textWrap: 'balance'`).
 
-**Guarda estática (`pnpm run check:ux -- --base=HEAD`):** detecta en el diff `transition: all`,
+**Guarda estática (`bun run check:ux -- --base=HEAD`):** detecta en el diff `transition: all`,
 `outline: none`, `onPaste` bloqueado, zoom bloqueado (`user-scalable=no`), `autoFocus` sin motivo,
 `...` en copy, `tabIndex` positivo, `IconButton` sin nombre, `<img>` sin `width`/`height`, `onClick`
 en elementos no interactivos y `<Typography color="text.secondary">`. Toda excepción válida requiere
@@ -136,8 +136,8 @@ persistido por usuario en backend (`tour_key`, `status`, `tour_version`, `last_s
   completar guarda `Completado` y apaga el punto de «nuevo» (que reaparece si sube `version`). Usar
   `getSpotlightDim(theme, 0.55)` para que el overlay sea oscuro en ambos modos.
 - **Mantenimiento obligatorio:** tocar una pantalla con `data-tour` obliga a revisar su tour en el
-  mismo cambio y subir `version` si el cambio es material. Validar con `pnpm run check:tours` (cruza
-  destinos, huérfanos, registro y botones) y `pnpm run check:tours:changes -- --base=HEAD`.
+  mismo cambio y subir `version` si el cambio es material. Validar con `bun run check:tours` (cruza
+  destinos, huérfanos, registro y botones) y `bun run check:tours:changes -- --base=HEAD`.
 
 ---
 

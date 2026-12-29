@@ -92,12 +92,12 @@ Consultar la referencia específica **antes** de escribir código nuevo o modifi
 
 ```bash
 # Guardas estáticas sobre el diff actual
-pnpm run check:ux -- --base=HEAD
-pnpm run check:colors -- --base=HEAD
-pnpm run check:tables
-pnpm run check:modals
-pnpm run check:tours:changes -- --base=HEAD
-pnpm run check:perf
+bun run check:ux -- --base=HEAD
+bun run check:colors -- --base=HEAD
+bun run check:tables
+bun run check:modals
+bun run check:tours:changes -- --base=HEAD
+bun run check:perf
 ```
 
 Además de pasar lint, typecheck y guardas, toda pantalla nueva o modificada se verifica en

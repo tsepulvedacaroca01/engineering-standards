@@ -18,13 +18,18 @@ Excluir todo lo que no entra al build para evitar subir MB innecesarios y que ed
 node_modules
 dist
 coverage
+**/*.tsbuildinfo
 tmp
 docs
 **/*.md
 apps/*-e2e
 apps/*/.next
+.env
+.env.*
 apps/*/.env
 apps/*/.env.*
+.playwright-cli
+.nvmrc
 docker-compose*.yml
 ```
 
@@ -38,29 +43,28 @@ docker-compose*.yml
 # ==========================================
 # ETAPA 1: Dependencias (solo manifiestos → máximo cache hit)
 # ==========================================
-FROM node:24.22.1-alpine AS deps
+FROM node:24.24.0-alpine AS deps
 
-ENV NODE_ENV=production
 ENV HUSKY=0
 ENV CYPRESS_INSTALL_BINARY=0
+ENV BUN_INSTALL_CACHE_DIR=/tmp/bun-cache
 WORKDIR /app
 
-# Versión fija de pnpm (nunca `latest`): evita invalidar el caché de `deps`
-RUN npm install -g pnpm@11.28.2
+# Versión fija de Bun copiada desde la imagen oficial (nunca `latest`): evita invalidar `deps`
+COPY --from=oven/bun:1.5.0-alpine /usr/local/bin/bun /usr/local/bin/bun
+RUN ln -s /usr/local/bin/bun /usr/local/bin/bunx
 
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
+COPY package.json bun.lock bunfig.toml ./
 
-# Si el proyecto consume paquetes privados (ej. GitHub Packages como @<org>/react-general-utils),
-# montar el .npmrc autenticado como secreto BuildKit (jamás COPY ni ARG: quedaría en la imagen).
-# En repos sin paquetes privados, omitir `--mount=type=secret`.
-RUN --mount=type=secret,id=npmrc,target=/root/.npmrc \
-    pnpm install --frozen-lockfile --ignore-scripts
+RUN bun install --frozen-lockfile && rm -rf /tmp/bun-cache
 
 # ==========================================
 # ETAPA 2: Build de Next.js (standalone)
 # ==========================================
 FROM deps AS builder
 
+ENV NODE_ENV=production
+ENV NEXT_TELEMETRY_DISABLED=1
 ENV NX_DAEMON=false
 ENV NX_TUI=false
 
@@ -78,33 +82,40 @@ ENV NEXT_PUBLIC_GTM_ID=$NEXT_PUBLIC_GTM_ID
 
 # `--excludeTaskDependencies`: evita compilar con tsc las 6 libs antes de Next.
 # Next transpila las libs directo desde sus fuentes vía aliases de tsconfig.base.json.
-RUN BUILD_STANDALONE=true pnpm exec nx run web:build --excludeTaskDependencies --skip-nx-cache --verbose
+RUN BUILD_STANDALONE=true bunx nx run web:build --excludeTaskDependencies --skip-nx-cache --verbose
 
 # ==========================================
 # ETAPA 3: Runner mínimo (solo standalone + static + public)
 # ==========================================
-FROM node:24.22.1-alpine AS runner
+FROM node:24.24.0-alpine AS runner
 
 WORKDIR /app
 ENV NODE_ENV=production
+ENV NEXT_TELEMETRY_DISABLED=1
+# ~75 % del límite de 512 MiB en Cloud Run para que V8 ejecute GC antes de un OOM.
+ENV NODE_OPTIONS="--max-old-space-size=384"
 ENV PORT=3000
 ENV HOSTNAME="0.0.0.0"
 
-COPY --from=builder /app/apps/web/.next/standalone ./
-COPY --from=builder /app/apps/web/.next/static ./apps/web/.next/static
-COPY --from=builder /app/apps/web/public ./apps/web/public
-COPY --from=builder /app/package.json ./package.json
+COPY --from=builder --chown=node:node /app/apps/web/.next/standalone ./
+COPY --from=builder --chown=node:node /app/apps/web/.next/static ./apps/web/.next/static
+COPY --from=builder --chown=node:node /app/apps/web/public ./apps/web/public
+COPY --from=builder --chown=node:node /app/package.json ./package.json
+
+USER node
 
 EXPOSE 3000
 CMD ["node", "apps/web/server.js"]
 ```
 
-### Reglas críticas del `Dockerfile` y `.npmrc`
+### Reglas críticas del `Dockerfile`, `bunfig.toml` y seguridad
 
-1. **`.npmrc` con `ignore-scripts=true`:** previene ejecución arbitraria de postinstalls de terceros y evita descargar binarios innecesarios (complementado por `CYPRESS_INSTALL_BINARY=0` y `HUSKY=0`). Si alguna dependencia nativa legítima requiere build script, aprobarla explícitamente en `pnpm-workspace.yaml` (`onlyBuiltDependencies`).
-2. **Paquetes privados con `--mount=type=secret,id=npmrc`:** jamás pasar tokens NPM/GitHub como `ARG` o `ENV` ni copiar un `.npmrc` con credenciales al contexto. En build local: `docker build --secret id=npmrc,src=$HOME/.npmrc ...`. En Cloud Build, inyectar el token desde Secret Manager en un paso previo hacia un archivo efímero pasado a `--secret`.
-3. **Trampa crítica de `NEXT_PUBLIC_ROOT_DOMAIN` vacío:** Next incrusta toda `NEXT_PUBLIC_*` en build time. Un `ARG NEXT_PUBLIC_ROOT_DOMAIN=` vacío se hornea como `''` (no como `undefined`), impidiendo que el secreto de runtime llegue a `proxy.ts` y haciendo que todos los subdominios de tenant se traten como dominio raíz (landing en `/`, 404 en `/acceder`). **Solución:** `next.config.js` **aborta el build** si `BUILD_STANDALONE === 'true'` y `NEXT_PUBLIC_ROOT_DOMAIN` está vacío.
-4. **Caché de Nx e invalidación por `NEXT_PUBLIC_*`:** declarar `NEXT_PUBLIC_ROOT_DOMAIN`, `NEXT_PUBLIC_BASE_URL`, `NEXT_PUBLIC_GTM_ID`, etc. como `inputs` del target `build` en `apps/<app>/project.json` para que Nx local no devuelva un build viejo al cambiar una variable pública.
+1. **`.env*` fuera de `.dockerignore` = fuga al bundle y a `.next/standalone`:** si falta excluir `.env`, `.env.*` y `apps/*/.env*` en `.dockerignore`, Next.js carga los archivos locales durante el build y **los copia dentro de `.next/standalone/apps/<app>/`** en la imagen final.
+2. **Endurecimiento *supply-chain* en Bun:** configurar `minimumReleaseAge = 86400` en `bunfig.toml` y limitar `trustedDependencies` en `package.json` a los paquetes nativos necesarios (complementado por `CYPRESS_INSTALL_BINARY=0` y `HUSKY=0`). Si un repo aún usa `pnpm` o consume paquetes privados en GitHub Packages, mantener `.npmrc` con `ignore-scripts=true` y montar credenciales únicamente con `--mount=type=secret,id=npmrc,target=/root/.npmrc` (jamás `ARG`, `ENV` ni `COPY`).
+3. **`NODE_ENV=production` solo en `builder` y `runner` + caché de Bun limpia:** omitir `ENV NODE_ENV=production` en `deps` para garantizar que no se omitan `devDependencies`, redirigir `BUN_INSTALL_CACHE_DIR=/tmp/bun-cache` y borrar `/tmp/bun-cache` en el mismo `RUN`.
+4. **Usuario no-root y margen de memoria V8:** ejecutar `runner` con `USER node` (`--chown=node:node` en los `COPY`) y fijar `NODE_OPTIONS="--max-old-space-size=384"` (~75 % del límite de `512Mi` en Cloud Run; ajustar proporcionalmente si el servicio usa `1Gi`).
+5. **Trampa crítica de `NEXT_PUBLIC_ROOT_DOMAIN` vacío:** Next incrusta toda `NEXT_PUBLIC_*` en build time. Un `ARG NEXT_PUBLIC_ROOT_DOMAIN=` vacío se hornea como `''` (no como `undefined`), impidiendo que el secreto de runtime llegue a `proxy.ts` y haciendo que todos los subdominios de tenant se traten como dominio raíz (landing en `/`, 404 en `/acceder`). **Solución:** `next.config.js` **aborta el build** si `BUILD_STANDALONE === 'true'` y `NEXT_PUBLIC_ROOT_DOMAIN` está vacío.
+6. **Caché de Nx e invalidación por `NEXT_PUBLIC_*`:** declarar `NEXT_PUBLIC_ROOT_DOMAIN`, `NEXT_PUBLIC_BASE_URL`, `NEXT_PUBLIC_GTM_ID`, etc. como `inputs` del target `build` en `apps/<app>/project.json` para que Nx local no devuelva un build viejo al cambiar una variable pública.
 
 ---
 
@@ -201,5 +212,5 @@ En despliegues propios con Docker Compose (`docker-compose.proxmox.yml`):
   - `location /` → `upstream nextjs_upstream` (`app-react:3000`, con headers `Host`, `X-Forwarded-Proto`, `Upgrade`/`Connection` para WebSockets si aplica).
   - `location /api` y `/ws` → `upstream django_upstream` (`app-django:8000`).
   - `location /static` y `/media` → servidos directo desde disco por Nginx.
-- Mantener la misma imagen multi-stage standalone (`CMD ["node", "apps/<app>/server.js"]`) y aislar ambos contenedores en una red Docker dedicada.
+- Mantener la misma imagen multi-stage endurecida de 3 etapas (`deps` → `builder` → `runner` con `oven/bun:X.Y.Z-alpine`, `BUN_INSTALL_CACHE_DIR=/tmp/bun-cache`, `USER node`, `--chown=node:node`, `NODE_OPTIONS`, `EXPOSE 3000`, `PORT`, `HOSTNAME`, `CMD ["node", "apps/<app>/server.js"]`) y aislar ambos contenedores en una red Docker dedicada.
 - **Limpieza de Docker paralelo/temporal:** siempre que se creen imágenes, contenedores o volúmenes Docker paralelos a los del usuario (worktrees, corridas E2E/Jest aisladas, dry-runs), eliminarlos al finalizar la tarea (`docker compose -p <tmp> down --rmi local -v` o `docker rm -f` + `docker rmi`) sin tocar el entorno principal del usuario.

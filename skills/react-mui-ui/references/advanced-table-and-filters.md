@@ -196,7 +196,7 @@ const queryParsers = {
   `ordering` (preferencia de vista, aunque `handleClearFilters` sí lo resetea).
 - **Sorting en encabezado vs `TableOrdering`:** compartir un único parámetro `ordering` en URL y
   traducir el signo `-` si el componente de tabla y el backend usan convenciones inversas.
-- **Guarda automática (`pnpm run check:tables`):** verifica `ContextNote`, `help` en columnas,
+- **Guarda automática (`bun run check:tables`):** verifica `ContextNote`, `help` en columnas,
   `≤ 3` botones en `RowActions`, `ListOverviewStrip` en listas con filtros y ausencia de `Metric`
   suelto como resumen de lista. Toda exención legítima se registra con motivo en la configuración del
   script (exenciones obsoletas fallan).

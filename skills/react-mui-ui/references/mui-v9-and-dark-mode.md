@@ -179,7 +179,7 @@ function SurfacePanel({ isActive, children }: { isActive?: boolean; children: Re
   `@media (prefers-color-scheme: dark)` (eso seguiría al SO aunque el usuario eligiera modo claro).
 - **Excepciones justificadas** (bloques de código oscuros, paneles de marca con degradado propio):
   declarar `// keep-color: <motivo>` en la misma línea.
-- **Guarda automática:** `pnpm run check:colors -- --base=HEAD` detecta hex, `rgb()`/`rgba()` no
+- **Guarda automática:** `bun run check:colors -- --base=HEAD` detecta hex, `rgb()`/`rgba()` no
   sombra, `white`/`black` y `grey.N` nuevos en el diff.
 
 ---

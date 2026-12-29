@@ -169,7 +169,7 @@ En Next.js 16+, `apps/<app>/proxy.ts` actúa como proxy/middleware de borde ante
 
 ### Navegación lógica «Volver a …» (`BackLink`)
 
-- **Regla:** nunca escribir un «Volver a Órdenes» estático. Usar siempre `<BackLink fallbackHref="/orders" />` (`pnpm run check:navigation` detecta textos manuales).
+- **Regla:** nunca escribir un «Volver a Órdenes» estático. Usar siempre `<BackLink fallbackHref="/orders" />` (`bun run check:navigation` detecta textos manuales).
 - `NavigationOriginTracker` (montado en `_app.tsx`) registra cada transición interna en `sessionStorage` (pila de ≤ 20 entradas). Se limpia al llegar a `/acceder` o al abrir desde barra de direcciones (estado de módulo para sobrevivir remounts de `_app.tsx`).
 - **Toda página de detalle llama `usePageLabel(title, entityType)`:** permite que otras páginas muestren «Volver a la orden ORD-1042» al navegar entre entidades enlazadas.
 - Si el clic en `BackLink` coincide con la entrada previa del historial del navegador (`canUseBack`), usa `router.back()` para no inflar el historial (`A → B → A → B`); Ctrl/clic central funcionan como `<Link>` normal.

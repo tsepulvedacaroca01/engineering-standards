@@ -8,9 +8,9 @@ Cada comportamiento se prueba en **la capa más barata capaz de verificarlo**. N
 
 | Capa | Herramienta | Qué prueba | Ubicación | Comando | En CI |
 |---|---|---|---|---|---|
-| **1. Lógica pura** | Jest (`node`, sin DOM; `jsdom` solo si un editor/lienzo lo exige) | Funciones de `@utils/*`, decisiones puras de `@pages/*` (filtros, cálculos, permisos, saneo) | `<archivo>.spec.ts` **junto al módulo** | `pnpm run test` · `pnpm run test:coverage` · `pnpm run check:tests` | `validate` |
-| **2. Componentes** | Cypress Component | Overlays del store (`Modal`, `Wizard`), inputs complejos, tooltips y widgets aislados sin backend | `libs/redux/cypress/component/` y `libs/components/components/cypress/component/` | `nx run redux:component-test` | `e2e` (shard 1) |
-| **3. Pantallas E2E** | Cypress E2E + mocks + `ssrMockServer` | Cada página renderiza completa, con sus modales, permisos y flujos, **sin backend** | `apps/<app>-e2e/src/e2e/` | `pnpm run test:e2e` · `pnpm run check:e2e` | `e2e` (4 shards) |
+| **1. Lógica pura** | Jest (`node`, sin DOM; `jsdom` solo si un editor/lienzo lo exige) | Funciones de `@utils/*`, decisiones puras de `@pages/*` (filtros, cálculos, permisos, saneo) | `<archivo>.spec.ts` **junto al módulo** | `bun run test` · `bun run test:coverage` · `bun run check:tests` | `validate` |
+| **2. Componentes** | Cypress Component | Overlays del store (`Modal`, `Wizard`), inputs complejos, tooltips y widgets aislados sin backend | `libs/redux/cypress/component/` y `libs/components/components/cypress/component/` | `bunx nx run redux:component-test` | `e2e` (shard 1) |
+| **3. Pantallas E2E** | Cypress E2E + mocks + `ssrMockServer` | Cada página renderiza completa, con sus modales, permisos y flujos, **sin backend** | `apps/<app>-e2e/src/e2e/` | `bun run test:e2e` · `bun run check:e2e` | `e2e` (4 shards) |
 
 > **Regla de ejecución durante el desarrollo:** correr **solo los specs que escribiste o modificaste** y las guardas sobre tu diff (`--base=HEAD`). Las suites completas (`test:coverage`, suite E2E completa, `nx run-many -t lint,test`) se corren **una vez al cerrar todo el alcance**, antes del PR.
 
@@ -18,7 +18,7 @@ Cada comportamiento se prueba en **la capa más barata capaz de verificarlo**. N
 
 ## 2. Capa 1: Jest y trinquete de cobertura
 
-- **Módulo nuevo en `@utils/*` ⇒ `.spec.ts` en el mismo cambio:** `pnpm run check:tests` detecta módulos nuevos sin test (`--strict` falla; `--base=HEAD` antes de commitear).
+- **Módulo nuevo en `@utils/*` ⇒ `.spec.ts` en el mismo cambio:** `bun run check:tests` detecta módulos nuevos sin test (`--strict` falla; `--base=HEAD` antes de commitear).
 - **Convenciones de specs:**
   - Un `describe` por función exportada; `it` descriptivos de comportamiento (no de implementación); `it.each` para tablas de casos borde.
   - Al corregir un bug, el título del `it` documenta el bug exacto.
@@ -27,7 +27,7 @@ Cada comportamiento se prueba en **la capa más barata capaz de verificarlo**. N
   - Zona horaria fijada en `jest.globalSetup.ts` (ej. `America/Santiago`) para resultados deterministas.
 - **Trinquete de cobertura (`coverageThreshold`):**
   - `libs/utils/jest.config.ts` declara `collectCoverageFrom` sobre **todo `src/`** (sin esto Jest solo mide archivos importados por specs y reporta porcentajes falsos).
-  - El umbral se fija justo debajo de la cobertura real y se corre en CI con `pnpm run test:coverage`. Al agregar pruebas, subir el umbral en el mismo cambio.
+  - El umbral se fija justo debajo de la cobertura real y se corre en CI con `bun run test:coverage`. Al agregar pruebas, subir el umbral en el mismo cambio.
   - En `libs/pages`, Jest solo cubre lógica pura extraída (sin JSX); no fijar umbral global ahí.
 - **Tests de coste de rendimiento:** afirmar **conteos** (renders, llamadas a parser/red) o un **cociente relativo** contra una línea base en la misma corrida — nunca umbrales absolutos en milisegundos (flaky bajo carga).
 - **Paquetes solo-ESM (`jose`, etc.):** incluirlos en `transformIgnorePatterns` de `jest.config.ts` + `allowJs: true` en `tsconfig.spec.json`.
@@ -81,8 +81,8 @@ Cada comportamiento se prueba en **la capa más barata capaz de verificarlo**. N
 - **Anonimización obligatoria:** correos `@e2e.ejemplo.test`, nombres genéricos, sin tokens ni datos reales de clientes; listas recortadas (p. ej. 3 filas, salvo catálogos completos como permisos).
 - Scripts de contrato:
   - `node scripts/e2e-capture-fixture.mjs <ruta> <fixture>`: captura, recorta, anonimiza y registra en `manifest.json`.
-  - `pnpm run e2e:fixtures:check`: contra backend local, compara forma (claves y tipos) de cada fixture contra la respuesta real.
-  - `pnpm run check:e2e`: verifica cobertura 100 % de páginas (toda página tiene spec), tope de casos por spec (trinquete anti-bloat), y cero fixtures faltantes o huérfanas.
+  - `bun run e2e:fixtures:check`: contra backend local, compara forma (claves y tipos) de cada fixture contra la respuesta real.
+  - `bun run check:e2e`: verifica cobertura 100 % de páginas (toda página tiene spec), tope de casos por spec (trinquete anti-bloat), y cero fixtures faltantes o huérfanas.
 
 ### Reglas anti-flakiness en Cypress
 
@@ -101,16 +101,18 @@ Para mantener el CI rápido (~3–4 min por shard), `scripts/e2e-shards.mjs` rep
 
 ### Estructura estándar de `.github/workflows/CI_pull_request.yml`
 
+- **Setup común (Node + Bun):** `actions/setup-node` leyendo `.nvmrc` (`24.24.0`) + `oven-sh/setup-bun@v2` (`bun-version: 1.5.0`).
 - **Job `validate`:**
-  1. `pnpm install --frozen-lockfile`
-  2. `pnpm run eslint`
-  3. `pnpm run build`
-  4. `pnpm run check:bundle`
-  5. `pnpm run check:perf`
-  6. `pnpm run test:coverage`
+  1. `bun install --frozen-lockfile`
+  2. `bun run typecheck`
+  3. `bun run eslint`
+  4. `bun run build`
+  5. `bun run check:bundle`
+  6. `bun run check:perf`
+  7. `bun run test:coverage`
 - **Job `e2e-shard` (matrix `shard: [1, 2, 3, 4]`, `fail-fast: false`):**
   - Variables clave: `NEXT_PUBLIC_ROOT_DOMAIN=localhost:3000`, `JWT_SECRET` de dev, cachés SSR de servidor en `0` (`PLAN_ACCESS_CACHE_TTL_MS=0`, `PUBLIC_PLANS_CACHE_TTL_MS=0`), cache de `~/.cache/Cypress`.
-  - Solo en `shard == 1`: `pnpm run check:e2e` y `nx run redux:component-test --browser=chrome`.
-  - En todos los shards: `pnpm run build` + `cypress run --browser chrome --env webServerCommand="nx run <app>:start" --spec "$(node ../../scripts/e2e-shards.mjs ${shard}/4)"`.
+  - Solo en `shard == 1`: `bun run check:e2e` y `bunx nx run redux:component-test --browser=chrome`.
+  - En todos los shards: `bun run build` + `cypress run --browser chrome --env webServerCommand="nx run <app>:start" --spec "$(node ../../scripts/e2e-shards.mjs ${shard}/4)"`.
   - Sube `screenshots` como artefacto solo en `failure()`.
 - **Job `e2e` (agregador `needs: e2e-shard`, `if: always()`):** unifica el estado de los 4 shards en un único check requerido para protección de rama.

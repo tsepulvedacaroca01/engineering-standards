@@ -10,7 +10,7 @@ Guía paso a paso para arrancar un frontend limpio alineado con `react-next-core
 |---|---|---|
 | **Router de Next.js** | **Pages Router** | Dual-file (`apps/<app>/pages/` + `libs/pages/src/`), `next-redux-wrapper`, `nuqs/adapters/next/pages`, `proxy.ts`. |
 | **Tenancy** | **Single-tenant** vs **Multi-tenant** | Multi-tenant exige `NEXT_PUBLIC_ROOT_DOMAIN` obligatorio en build-time, `proxy.ts` con detección de subdominio, `robots.txt`/`sitemap.xml` por host y cookies sin `Domain` compartido. |
-| **Gestor de paquetes** | **`pnpm`** (versión fija en `packageManager` y `Dockerfile`) | `.npmrc` con `ignore-scripts=true` y `shamefully-hoist=true` (solo si plugins legacy de Nx/MUI lo requieren). |
+| **Gestor de paquetes** | **Bun 1.5+** (`bun.lock`, `bunfig.toml`, `trustedDependencies`) | `"cli": { "packageManager": "bun" }` en `nx.json`, `minimumReleaseAge = 86400` en `bunfig.toml` y `.nvmrc` con Node LTS (`24.24.0`). Ver [`bun-and-typescript7.md`](bun-and-typescript7.md). |
 | **Librería compartida** | **`@<ORG>/react-general-utils`** (opcional) | Subpath exports ESM+CJS+`.d.ts`, sin barrels; requiere `transpilePackages` si entrega JSX/MUI o estilos y autenticación BuildKit `--mount=type=secret,id=npmrc`. |
 | **Despliegue** | **Cloud Run (GCP)** o **Proxmox (Nginx+Brotli)** | Ambos usan `BUILD_STANDALONE=true` (`output: 'standalone'`); en Proxmox fijar `compress: false`. |
 
@@ -21,17 +21,17 @@ Guía paso a paso para arrancar un frontend limpio alineado con `react-next-core
 ### Paso 1 — Crear workspace Nx + Next.js y las 6 librerías
 
 ```bash
-pnpm dlx create-nx-workspace@latest mi-proyecto \
-  --preset=next --appName=web --style=none --packageManager=pnpm --nxCloud=skip
+bunx create-nx-workspace@latest mi-proyecto \
+  --preset=next --appName=web --style=none --packageManager=bun --nxCloud=skip
 
 cd mi-proyecto
 # Generar las 6 librerías estándar (ajustar bundler/unitTestRunner según versión de Nx)
-pnpm exec nx g @nx/react:lib libs/components/commons --name=components-commons --unitTestRunner=none
-pnpm exec nx g @nx/react:lib libs/components/components --name=components-components --unitTestRunner=jest
-pnpm exec nx g @nx/react:lib libs/pages --name=pages --unitTestRunner=jest
-pnpm exec nx g @nx/react:lib libs/redux --name=redux --unitTestRunner=none
-pnpm exec nx g @nx/js:lib libs/services --name=services --unitTestRunner=none
-pnpm exec nx g @nx/js:lib libs/utils --name=utils --unitTestRunner=jest
+bunx nx g @nx/react:lib libs/components/commons --name=components-commons --unitTestRunner=none
+bunx nx g @nx/react:lib libs/components/components --name=components-components --unitTestRunner=jest
+bunx nx g @nx/react:lib libs/pages --name=pages --unitTestRunner=jest
+bunx nx g @nx/react:lib libs/redux --name=redux --unitTestRunner=none
+bunx nx g @nx/js:lib libs/services --name=services --unitTestRunner=none
+bunx nx g @nx/js:lib libs/utils --name=utils --unitTestRunner=jest
 ```
 
 > Eliminar los `index.ts` barrel autogenerados en las librerías de UI y código fuente (incompatible con `no-barrel-files`).
@@ -71,15 +71,16 @@ pnpm exec nx g @nx/js:lib libs/utils --name=utils --unitTestRunner=jest
 
 ```bash
 # Runtime principal
-pnpm add next react react-dom \
+bun add next react react-dom \
   @mui/material @mui/icons-material @mui/system @mui/x-date-pickers \
   @emotion/react @emotion/styled @emotion/cache \
   @reduxjs/toolkit react-redux redux next-redux-wrapper \
   axios cookies-next dayjs formik yup framer-motion jose multipart-object next-seo nuqs \
   sweetalert2 sweetalert2-react-content
 
-# Tooling, lint y testing
-pnpm add -D typescript @types/react @types/react-dom @types/node \
+# Tooling, TS 7.1 side-by-side, lint y testing
+bun add -D @typescript/native@npm:typescript@7.1.2 typescript@npm:@typescript/typescript6@6.0.2 \
+  @types/react @types/react-dom @types/node \
   eslint eslint-config-next @next/eslint-plugin-next typescript-eslint \
   eslint-plugin-mui-path-imports eslint-plugin-no-barrel-files \
   eslint-plugin-simple-import-sort eslint-plugin-unused-imports \
@@ -87,16 +88,11 @@ pnpm add -D typescript @types/react @types/react-dom @types/node \
   jest ts-jest @types/jest cypress mockttp playwright-core @svgr/webpack husky
 ```
 
-#### Integración de `@<ORG>/react-general-utils` (GitHub Packages)
+#### Integración de `@<ORG>/react-general-utils`
 
-1. Declarar en `.npmrc` del proyecto (sin tokens):
-   ```ini
-   ignore-scripts=true
-   @<ORG>:registry=https://npm.pkg.github.com
-   ```
-2. Cada desarrollador guarda su PAT `read:packages` únicamente en `~/.npmrc` (`//npm.pkg.github.com/:_authToken=ghp_...`). Jamás commitear tokens en el `.npmrc` del repo.
-3. Instalar con versión exacta o rango acotado: `pnpm add @<ORG>/react-general-utils`.
-4. Agregar el paquete a `transpilePackages` en `apps/web/next.config.js` si expone componentes React/MUI o estilos ESM que Next deba transpilar junto con MUI.
+1. **Canal recomendado (tarballs `.tgz` en GitHub Releases, sin tokens):** instalar la URL del release público en `package.json` (100 % compatible con `bun install --frozen-lockfile` y Docker/Cloud Build sin secretos).
+2. **Canal alternativo (GitHub Packages):** configurar `@<ORG>:registry=https://npm.pkg.github.com` y el PAT `read:packages` únicamente en `~/.npmrc` (jamás commitear tokens) e instalar con `bun add @<ORG>/react-general-utils`.
+3. Agregar el paquete a `transpilePackages` en `apps/web/next.config.js` si expone componentes React/MUI o estilos ESM que Next deba transpilar junto con MUI.
 
 ### Paso 4 — Configurar `apps/web/next.config.js`
 
@@ -138,4 +134,4 @@ Puntos obligatorios en `next.config.js`:
 | **`styled-components` mezclado con Emotion** | Dependencias muertas o estilos duplicados en Turbopack | Usar exclusivamente **Emotion** (`@emotion/react` + `@emotion/styled`), el motor por defecto de MUI. |
 | **`chromeWebSecurity: false` (default de Nx Cypress)** | `POST /_auth/session` responde `403` en E2E porque Chrome omite header `Origin` | Fijar explícitamente `chromeWebSecurity: true` en `cypress.config.ts`. |
 | **Ejecutar `BUILD_STANDALONE=true` sin `NEXT_PUBLIC_ROOT_DOMAIN`** | Todos los tenants muestran la landing y `/acceder` da 404 | Mantener el guard hard-fail en `next.config.js` y pasar `_ROOT_DOMAIN` desde `deploy.sh`. |
-| **Probar solo `npx eslint archivo.tsx`** | Pasa en local y falla en CI por reglas de React Compiler o boundaries de Nx | Validar siempre con `pnpm run eslint` o `nx run <proyecto>:lint`. |
+| **Probar solo `bunx eslint archivo.tsx`** | Pasa en local y falla en CI por reglas de React Compiler o boundaries de Nx | Validar siempre con `bun run eslint` o `bunx nx run <proyecto>:lint`. |

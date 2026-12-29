@@ -208,7 +208,7 @@ export default withDrawerActions(OrderDrawer);
 
 ---
 
-## 5. Guarda automática (`pnpm run check:modals`)
+## 5. Guarda automática (`bun run check:modals`)
 
 Falla si detecta:
 1. `<ModalTemplate>` fuera de `src/modal/` o sin `<ModalHeader>` / `<ModalFooter>`.

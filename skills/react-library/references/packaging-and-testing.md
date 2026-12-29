@@ -285,10 +285,10 @@ docker run --rm \
    consumidor (`moduleResolution: "node"` vs `"bundler"`).
 3. Que el bundler del consumidor (Next.js / Webpack / Turbopack) no falla por directivas
    `'use client'`, imports CJS/ESM mixtos ni duplicación de React/Emotion/MUI.
-4. Que los `peerDependencies` no generan advertencias inesperadas ni conflictos en `pnpm-lock.yaml`.
+4. Que los `peerDependencies` no generan advertencias inesperadas ni conflictos en el lockfile del consumidor (`bun.lock` / `pnpm-lock.yaml`).
 
 Solo cuando el dry-run pasa en verde en los consumidores objetivo se etiqueta y publica la versión en
-GitHub Packages, documentando en el release el comando exacto de adopción (`pnpm up @<org>/<pkg>`).
+GitHub Packages, documentando en el release el comando exacto de adopción (`bun update @<org>/<pkg>` o `pnpm up @<org>/<pkg>`).
 
 ---
 
@@ -297,8 +297,8 @@ GitHub Packages, documentando en el release el comando exacto de adopción (`pnp
 **Hallazgo práctico en Cloud Build / Docker / CI:** GitHub Packages (`npm.pkg.github.com`) exige token de autenticación (`read:packages`) **incluso para paquetes públicos**. Si un proyecto consumidor aún no tiene secretos npm configurados en Cloud Build o GitHub Actions, usar solo GitHub Packages añade fricción innecesaria.
 
 **Solución recomendada en `.github/workflows/publish.yml` (doble canal en el mismo tag `vX.Y.Z`):**
-1. **Canal A — GitHub Packages (`@<org>/<paquete>`):** para consumidores con `~/.npmrc` / BuildKit `--mount=type=secret,id=npmrc` y `pnpm up "@<org>/*"`.
+1. **Canal A — GitHub Packages (`@<org>/<paquete>`):** para consumidores con `~/.npmrc` / BuildKit `--mount=type=secret,id=npmrc` y `bun update "@<org>/*"` (o `pnpm up "@<org>/*"`).
 2. **Canal B — Tarballs `.tgz` adjuntos al GitHub Release público (`pnpm pack` + `gh release create`):**
    - URL directa: `https://github.com/<org>/<repo>/releases/download/vX.Y.Z/<paquete>-X.Y.Z.tgz`.
    - **Cero tokens** requeridos en local, Docker, Cloud Build o CI (idéntica ergonomía a `django-general-utils`).
-   - Contiene `dist/` ya compilado → **100% compatible con `ignore-scripts=true` en `.npmrc`** y con hash de integridad SHA-512 inmutable en `pnpm-lock.yaml`.
+   - Contiene `dist/` ya compilado → **100% compatible con `bun install --frozen-lockfile` (sin `trustedDependencies` extra) e `ignore-scripts=true` en `.npmrc`** con hash de integridad inmutable en `bun.lock` / `pnpm-lock.yaml`.

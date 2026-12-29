@@ -69,7 +69,7 @@ En plataformas multi-tenant, **solo el dominio raíz de producción** (`https://
 
 - **`next-seo.config.ts` + `mergeSeo(defaultSEO, SEO)` en `_app.tsx`:** nunca hacer spread superficial `{ ...defaultSEO, ...SEO }` (sobrescribe `openGraph` completo y duplica canonical). `mergeSeo` fusiona un nivel más profundo, aplica `titleTemplate` sin duplicar el nombre de marca y garantiza una sola etiqueta `canonical`, `og:image`, `description` y `title`.
 - **Canonical:** siempre absoluto, sin query ni fragmento, sin `/` final salvo en la raíz (`/`).
-- **Helper explícito por página pública:** toda ruta pública declara `SEO: seoFor(PUBLIC_PAGE_COPY.x)` (indexable) o `SEO: noindexSeo({ title })` (transaccional / token de un solo uso). `pnpm run check:seo` valida consistencia contra `INDEXABLE_PATHS` y verifica que `public/images/og-*.png` exista (1200×630, ≤ 150 KB).
+- **Helper explícito por página pública:** toda ruta pública declara `SEO: seoFor(PUBLIC_PAGE_COPY.x)` (indexable) o `SEO: noindexSeo({ title })` (transaccional / token de un solo uso). `bun run check:seo` valida consistencia contra `INDEXABLE_PATHS` y verifica que `public/images/og-*.png` exista (1200×630, ≤ 150 KB).
 - **SSR en páginas públicas con precios/catálogo (`/planes`):** usar `getServerSideProps` con fetcher cacheado en memoria por instancia (TTL 60 s, timeout 2 s, fallback stale 15 min, fail-open sin 500), sembrar RTK Query (`upsertQueryData`) para cero GET duplicados y responder `Cache-Control: public, s-maxage=60, stale-while-revalidate=300`.
 - **JSON-LD (`application/ld+json`):** estructurar `Organization`, `FAQPage`, `SoftwareApplication`/`Offer` (siempre alimentado por el catálogo real, nunca precios hardcodeados) y `BreadcrumbList`; validado con `JSON.parse` en E2E.
 

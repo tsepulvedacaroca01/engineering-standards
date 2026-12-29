@@ -65,10 +65,10 @@ node scripts/e2e-capture-fixture.mjs "<app>/<recurso>/?page_size=10" \
   <app>/<recurso>/list.json --host <tenant>.localhost:8000 --token "$ACCESS"
 
 # 2. Verificar que la forma (claves y tipos) de todas las fixtures coincide con el backend actual
-pnpm run e2e:fixtures:check      # sale con código 1 si hay drift
+bun run e2e:fixtures:check       # sale con código 1 si hay drift (pnpm run si el front sigue en pnpm)
 
 # 3. Refrescar fixtures desde el backend local (recortadas y anonimizadas)
-pnpm run e2e:fixtures:refresh
+bun run e2e:fixtures:refresh
 ```
 
 ### Reglas de higiene y privacidad en fixtures

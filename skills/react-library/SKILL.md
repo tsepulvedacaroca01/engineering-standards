@@ -81,8 +81,8 @@ React/Next.js y publicados en un registro privado (p. ej. GitHub Packages) bajo 
 1. **La librería manda sobre el rango de peers de los consumidores:** antes de subir MUI, React o
    Next.js en una aplicación consumidora, validar y ampliar el rango de `peerDependencies` (y correr
    la matriz de compatibilidad) **primero en la librería**.
-2. **Los cambios no se propagan solos:** los consumidores fijan versiones exactas en `pnpm-lock.yaml`;
-   no reciben correcciones hasta actualizar su dependencia (`pnpm up @<org>/<pkg>`).
+2. **Los cambios no se propagan solos:** los consumidores fijan versiones exactas en su lockfile (`bun.lock` o `pnpm-lock.yaml`);
+   no reciben correcciones hasta actualizar su dependencia (`bun update @<org>/<pkg>` o `pnpm up @<org>/<pkg>`).
 3. **Flujo obligatorio de cambio y release:**
    - Trabajar en rama o `git worktree` dedicado y verificar línea base (`pnpm test`, `pnpm typecheck`,
      `pnpm lint`, `pnpm build`).

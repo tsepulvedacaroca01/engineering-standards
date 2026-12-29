@@ -21,7 +21,7 @@ Reglas estáticas de ESLint (incluyendo React Compiler), arquitectura de carga d
 
 ### Reglas de React Compiler (`eslint-plugin-react-hooks@7` + React 19)
 
-> **Atención:** las reglas nuevas de `eslint-plugin-react-hooks@7` **solo corren con `pnpm run eslint` o `nx run <proyecto>:lint`**, no con `npx eslint <archivo>` suelto (resuelven un config distinto). Validar siempre con el comando real.
+> **Atención:** las reglas nuevas de `eslint-plugin-react-hooks@7` **solo corren con `bun run eslint` o `bunx nx run <proyecto>:lint`**, no con `bunx eslint <archivo>` suelto (resuelven un config distinto). Validar siempre con el comando real.
 
 1. **`react-hooks/set-state-in-effect`:** prohibido invocar directamente dentro de `useEffect` una función que llame `setState` (incluso tras `await`). Solución: encadenar `.then((data) => { if (!cancelled) setState(data); })` con callback inline anónimo sobre la promesa.
 2. **`react-hooks/refs`:** prohibido leer/escribir `ref.current` durante el render o pasar a `useMemo` una función que toque un ref. Para mantener la última versión de un callback sin reiniciar efectos, usar `React.useEffectEvent(fn)` (React 19 estable) en vez del patrón antiguo `useRef` + `useEffect`.
@@ -98,14 +98,14 @@ export function createTranslator(dictionary: Dict, language = 'es-CL') {
 
 ## 3. Reglas de runtime, renders y assets
 
-1. **Guarda automatizada `pnpm run check:perf` (corre en CI):** verifica estáticamente cero `motion.*`, cero `i18next`, cero `sweetalert2` directo, cero `connect` del store completo (`currentStore`), cero `withModal`/`withDrawer` con estado fuera de la lista blanca, cero `setParams({ search: e.target.value })` por tecla (usar `UrlSearchField` con estado local + debounce), cero `ActionsComponent={() => ...}` inline en `TablePagination` (usar fábrica estable), `LazyDatePicker` en filtros y cero defaults `[]`/`{}` inline en inputs memoizados.
+1. **Guarda automatizada `bun run check:perf` (corre en CI):** verifica estáticamente cero `motion.*`, cero `i18next`, cero `sweetalert2` directo, cero `connect` del store completo (`currentStore`), cero `withModal`/`withDrawer` con estado fuera de la lista blanca, cero `setParams({ search: e.target.value })` por tecla (usar `UrlSearchField` con estado local + debounce), cero `ActionsComponent={() => ...}` inline en `TablePagination` (usar fábrica estable), `LazyDatePicker` en filtros y cero defaults `[]`/`{}` inline en inputs memoizados.
 2. **Memoización con criterio:** no agregar `useMemo`/`useCallback`/`React.memo` por reflejo; aplicar solo ante re-renders medidos (tarjetas Kanban, filas de tabla, inputs Formik, sub-componentes de TopBar con estado propio).
 3. **Commits en reposo = 0** y **CLS ≤ 0,1** (reservar altura final en skeletons; `<img>` con `width`/`height` explícitos).
 4. **Build moderno y preloads SSR limpios:**
    - Definir `browserslist` moderno en `package.json` (`["chrome >= 111", "edge >= 111", "firefox >= 113", "safari >= 16.4", "ios_saf >= 16.4", "and_chr >= 111"]`) para eliminar polyfills heredados en bundles cliente.
    - Mantener los paquetes MUI v9 ESM nativos **fuera** de `transpilePackages` en `next.config.js` (acelera el build y evita recompilar código ya modularizado); dejar solo paquetes que requieran unificación CJS/ESM como `@emotion/react`.
    - En imágenes SSR bajo el pliegue (por ejemplo, wordmark del footer), marcar `loading="lazy"` en `<img>` para que React 19 / Next.js no emitan `<link rel="preload" as="image">` compitiendo con el LCP.
-5. **Assets en `public/`:** peso máximo 150 KB por archivo (`pnpm run check:assets`), imágenes a ×3 del tamaño visible, jamás un SVG con raster base64 incrustado, `images.unoptimized: true` en `next.config.js` (evita carga CPU en Cloud Run) y `Cache-Control: public, max-age=86400, stale-while-revalidate=604800` para `/logos/*`, `/favicon/*`, `/images/*`.
+5. **Assets en `public/`:** peso máximo 150 KB por archivo (`bun run check:assets`), imágenes a ×3 del tamaño visible, jamás un SVG con raster base64 incrustado, `images.unoptimized: true` en `next.config.js` (evita carga CPU en Cloud Run) y `Cache-Control: public, max-age=86400, stale-while-revalidate=604800` para `/logos/*`, `/favicon/*`, `/images/*`.
 
 ---
 
@@ -114,22 +114,22 @@ export function createTranslator(dictionary: Dict, language = 'es-CL') {
 ### Medición de bundle (`scripts/perf/bundle.mjs`)
 
 - Lee `.next/diagnostics/route-bundle-stats.json` (generado por `next build`) y mide gzip/brotli del JS compartido y por ruta.
-- `scripts/perf/bundle-budget.json` fija los límites máximos (KB gzip). `pnpm run check:bundle` falla en CI si se excede.
+- `scripts/perf/bundle-budget.json` fija los límites máximos (KB gzip). `bun run check:bundle` falla en CI si se excede.
   - Si un cambio sube el bundle a propósito, justificar y ajustar el presupuesto en el mismo PR.
   - Si un cambio **baja** el bundle, ajustar el presupuesto hacia abajo en el mismo PR para no dejar holgura que oculte regresiones.
 - Atribución por paquete (source maps opt-in, nunca publicados):
   ```bash
-  pnpm run perf:build:maps
-  pnpm run perf:bundle -- --packages
+  bun run perf:build:maps
+  bun run perf:bundle -- --packages
   ```
 
 ### Auditoría de runtime con Playwright (`scripts/perf/audit.mjs`)
 
 | Qué medir | Modo correcto | Comando |
 |---|---|---|
-| JS total, TTFB/FCP/LCP/`ready`, TBT, CLS, peticiones duplicadas, DOM | **Build de producción (`next start` en `:3100`)** | `pnpm run perf:build` → `pnpm run perf:start` → `pnpm run perf:audit -- --prod --preset=all --runs=3` |
-| Renders por componente (nombres sin minificar) | `next dev` (`:3000`) | `pnpm run perf:audit -- --components --routes=/orders --match='^(Connect\|WithFormik)'` |
-| Latencia de escritura tecla a tecla | Producción con CPU throttled | `pnpm run perf:audit -- --prod --cpu=4 --type-selector='input[name="search"]' --type-text=ejemplo` |
+| JS total, TTFB/FCP/LCP/`ready`, TBT, CLS, peticiones duplicadas, DOM | **Build de producción (`next start` en `:3100`)** | `bun run perf:build` → `bun run perf:start` → `bun run perf:audit -- --prod --preset=all --runs=3` |
+| Renders por componente (nombres sin minificar) | `next dev` (`:3000`) | `bun run perf:audit -- --components --routes=/orders --match='^(Connect\|WithFormik)'` |
+| Latencia de escritura tecla a tecla | Producción con CPU throttled | `bun run perf:audit -- --prod --cpu=4 --type-selector='input[name="search"]' --type-text=ejemplo` |
 
 - **Flujo obligatorio antes → después:** guardar `--json=tmp/perf/before.json`, aplicar el cambio, recompilar (usando `--skipNxCache` y matando solo el PID de `:3100`), correr con `--compare=tmp/perf/before.json` y reportar la tabla comparativa en el PR.
 - **Trampa de `next dev`:** mide 5–10× peor y descarga ~15 MB de JS sin minificar; jamás usarlo para tiempos ni tamaño de bundle.
