@@ -1,0 +1,13 @@
+{
+  "entries": [
+    {
+      "path": "~/.agents/standards-store/skills",
+      "include_only": [
+        "django-core",
+        "django-monolith",
+        "dev-planning",
+        "docx-user-manual"
+      ]
+    }
+  ]
+}

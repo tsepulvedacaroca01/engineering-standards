@@ -1,0 +1,13 @@
+{
+  "entries": [
+    {
+      "path": "~/.agents/standards-store/skills",
+      "include_only": [
+        "react-next-core",
+        "react-mui-ui",
+        "react-library",
+        "dev-planning"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "path": "~/.agents/standards-store/skills"
+    },
+    {
+      "path": "~/.agents/standards-store/external-skills"
+    }
+  ]
+}

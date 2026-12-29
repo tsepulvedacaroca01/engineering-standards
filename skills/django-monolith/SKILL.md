@@ -1,6 +1,8 @@
 ---
 name: django-monolith
-description: Estándares y patrones de arquitectura para aplicaciones monolíticas Django con templates server-rendered, Bootstrap 5, HTMX para fragmentos parciales, AjaxDatatableView, Select2 AJAX, modales apilables, Dropzone, CKEditor, status registers, Google Maps, tours guiados con driver.js, reportes jerárquicos y sistema de permisos por códigos. Usar al construir, refactorizar o revisar vistas, formularios, templates, JavaScript modular o CSS en monolitos Django.
+description: >-
+  Patrones para monolitos Django server-rendered: Bootstrap 5, HTMX parcial, AjaxDatatableView,
+  Select2, modales, Driver.js, mapas y permisos. Activar en vistas, templates o JS/CSS de monolitos.
 ---
 
 # Django Monolith — Estándares y Patrones

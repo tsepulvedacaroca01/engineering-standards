@@ -1,13 +1,8 @@
 ---
 name: react-library
-description: >
-  Estándares para desarrollar, empaquetar, probar, mantener y publicar librerías compartidas de
-  React, TypeScript y Material UI instalables entre múltiples aplicaciones (componentes comunes,
-  hooks, utilidades de formato/tema/validación) gestionadas con pnpm y tsup. Cubre exports por
-  subruta sin barrel files, typesVersions, gobernanza de peerDependencies (MUI v7 vs v9, React 19,
-  Next 16), tests unitarios en Jest/Docker, publicación segura en GitHub Packages con BuildKit
-  secrets e `ignore-scripts=true`, y dry-run en aplicaciones consumidoras. Activar al trabajar en
-  cualquier paquete o librería React/TS/MUI reutilizable entre proyectos.
+description: >-
+  Estándares para librerías React/TS/MUI con pnpm y tsup: subpath exports sin barrels, typesVersions,
+  peerDependencies, Jest y GitHub Packages. Activar en paquetes React/MUI reutilizables.
 ---
 
 # Librerías React / TypeScript / MUI Reutilizables

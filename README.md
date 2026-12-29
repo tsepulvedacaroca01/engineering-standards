@@ -41,7 +41,7 @@ Fuente única de verdad con las convenciones de arquitectura, patrones técnicos
 | Skill | Perfil | Cuándo se usa |
 |---|---|---|
 | [`flutter-core`](skills/flutter-core/SKILL.md) | **Obligatorio** | Todas las apps Flutter: estructura `lib/` y estilo Dart, `flutter_bloc` + `bloc_concurrency`, `ClientBloc` con mixins, `FetchStatus` + `cacheDuration` con recuperación pasiva, `dio` + refresh single-flight, login multi-tenant, `QueryFields`, persistencia local `Drift`/`SharedPreferences` offline-first, FVM, Android 11+/isolates, tests en 5 capas (incluidos goldens `alchemist`), profiling y bootstrap. |
-| [`flutter-ui`](skills/flutter-ui/SKILL.md) | **Aditivo (UI/UX)** | Material 3 y dark mode seguro (`applyShimmer` con `surfaceContainerHigh`/`Highest`, contraste WCAG semántico), `AppShell` + `SafeArea`, listas paginadas (`InfiniteScroll`, filtros persistidos, grupos colapsables, `.loading()`), `AppPickerSheet`/`RadioGroup`, formularios `flutter_form_builder`, `animations`, tours `showcaseview` (`PageTourMixin`), `HtmlText`, cámara/lector físico IME y `GoogleMap` en 3 capas. |
+| [`flutter-ui`](skills/flutter-ui/SKILL.md) | **Aditivo (UI/UX)** | Material 3 y dark mode WCAG (`applyShimmer`, contenedores semánticos), ergonomía móvil/usabilidad/a11y (`ux-usability-and-a11y.md`), `AppShell` + `SafeArea`, listas paginadas (`InfiniteScroll`, filtros, `.loading()`), `AppPickerSheet`/`RadioGroup`, `flutter_form_builder`, `animations`, tours `showcaseview`, `HtmlText`, escáneres y `GoogleMap`. |
 | [`flutter-library`](skills/flutter-library/SKILL.md) | **Aditivo (Librería)** | Librerías compartidas Dart/Flutter en Dart Pub Workspaces (separación Dart puro vs Flutter UI, inversión de dependencias `TokenStore`/`BaseUrlProvider`, entrypoints granulares en `lib/` + `lib/src/`, `@Deprecated` + SemVer, tests aislados y dry-run en apps consumidoras). |
 
 ### Utilitarias transversales
@@ -57,22 +57,36 @@ Fuente única de verdad con las convenciones de arquitectura, patrones técnicos
 
 Cuando se actualiza este repositorio, **todos los proyectos (Django, Go, React y Flutter) absorben el cambio sin duplicar docs ni abrir PRs de sincronización**.
 
-### Opción A — Clon Git + instalador (recomendada, cero dependencia de Node)
+### Opción A — Clon Git + instalación selectiva por perfil (recomendada)
+
+Para evitar saturar el presupuesto de contexto cargando stacks que el repositorio actual no utiliza (por ejemplo, skills de Django y Go al abrir una app Flutter), `./install.sh` opera por defecto en modo **`--scoped`**:
 
 ```bash
 git clone https://github.com/tsepulvedacaroca01/engineering-standards.git ~/Proyectos/engineering-standards
 cd ~/Proyectos/engineering-standards
-./install.sh              # o ./install.sh --all-agents (incluye ~/.codex y ~/.cursor)
+
+# 1. Instalar copias físicas en ~/.agents/standards-store/ y dejar en global solo las utilitarias
+./install.sh --scoped                  # añade --all-agents si usas Codex/Cursor
+
+# 2. (Opcional) Instalar skills externas curadas para el stack en standards-store/external-skills/
+./install.sh --install-external flutter   # o react | all
+
+# 3. Activar el perfil del stack en cada repositorio (crea .agents/skills.json + .agents/skills/ gitignored)
+./install.sh --init-project ~/Proyectos/<mi-app> --profile flutter
+./install.sh --init-project ~/Proyectos/<mi-app>   # tras clonar un repo que ya tiene .agents/skills.json
+./install.sh --list-profiles              # lista los perfiles disponibles
 ```
 
-- **Symlinks:** `~/.agents/skills/`, `~/.claude/skills/`, `~/.codex/skills/` y `~/.cursor/skills/` enlazan simbólicamente hacia este repositorio.
-- **Copia física para Antigravity / Gemini:** `~/.gemini/config/skills/<skill>` recibe una **copia real sincronizada** (`rsync -a --delete`, o copia equivalente si no existe `rsync`), nunca symlinks hacia este repo. Así se evita el error de frontera de protección del sistema (`Permission denied for read_file(...). Matches hardcoded system protection boundary rule.`) y el repo Git queda desacoplado de la configuración activa del agente.
+- **Almacén local sin auto-discovery global:** `~/.agents/standards-store/{skills,profiles,external-skills}` contiene copias físicas reales (sin symlinks que rompan la frontera de protección de Antigravity) que **solo se cargan en los proyectos que activan su perfil**.
+- **Compatibilidad JetBrains (PyCharm, WebStorm, Android Studio) + Antigravity + Claude/Codex/Cursor:** `--init-project` crea `.agents/skills.json` (versionable en Git para Antigravity), `.agents/.gitignore` (ignora `skills/`) y enlaza en `.agents/skills/` únicamente las skills del perfil activo (leído por IDEs JetBrains y agentes `agentskills.io`, deduplicado automáticamente por Antigravity y siempre al día al correr `engineering-standards-sync`).
+- **Global mínimo:** en `~/.agents/skills/`, `~/.gemini/config/skills/` y `~/.claude/skills/` quedan solo las utilitarias transversales (`dev-planning`, `docx-user-manual`). Si trabajas en Claude Code por proyecto, puedes agregar `--with-claude-links` en `--init-project`.
+- **Fallback global (cross-stack en una sola ventana):** si prefieres cargar las 15 skills en todos los repositorios a la vez, ejecuta `./install.sh --global`.
 
-Sincronizar y re-copiar actualizaciones tras bajar cambios en el repo:
+Sincronizar actualizaciones y verificar integridad (conserva automáticamente tu modo `scoped` o `global`):
 
 ```bash
 engineering-standards-sync   # ejecuta git pull --ff-only y luego ./install.sh
-./install.sh --check         # verifica symlinks, copias físicas y ausencia de desfases
+./install.sh --check         # verifica store local, perfiles y ausencia de desfases
 ```
 
 > **Gobernanza de actualizaciones:** toda actualización de `engineering-standards` o de la instalación global de skills (`./install.sh` / `engineering-standards-sync`) **debe ser aprobada explícitamente por el usuario**. El agente de turno **puede recomendar actualizaciones** cuando detecte patrones transversales reutilizables o desfases de instalación, esperando confirmación explícita antes de aplicarlas.
@@ -109,17 +123,18 @@ Cada proyecto puede integrar `scripts/check_standards_sync.py` en `.pre-commit-c
 
 ### Combinación de perfiles por tipo de proyecto
 
-| Tipo de proyecto | Skills declaradas en `AGENTS.md` |
-|---|---|
-| SaaS API Django multi-tenant | `django-core`, `django-api-saas` |
-| Monolito Django + HTMX | `django-core`, `django-monolith` |
-| Híbrido Django + Go / Migración | `django-core` *(+ perfil)*, `django-go-hybrid`, `go-core` *(+ `go-backend-patterns`)* |
-| Backend 100 % Go (API / SaaS / Monolito) | `go-core`, `go-backend-patterns` |
-| Librería Django compartida | `django-core` *(estilo/git/deps)*, `django-library` |
-| Frontend Nx + Next.js + MUI | `react-next-core`, `react-mui-ui` |
-| Librería React/TS compartida | `react-next-core` *(estilo/git/testing)*, `react-library` |
-| App móvil Flutter + BLoC | `flutter-core`, `flutter-ui` |
-| Librería Dart/Flutter compartida | `flutter-core` *(estilo/git/testing)*, `flutter-library` |
+| Tipo de proyecto | Perfil (`--profile`) | Skills activadas |
+|---|---|---|
+| SaaS API Django multi-tenant | `django-api-saas` | `django-core`, `django-api-saas`, utilitarias |
+| Monolito Django + HTMX | `django-monolith` | `django-core`, `django-monolith`, utilitarias |
+| Híbrido Django + Go / Migración | `django-go-hybrid` | `django-core`, `django-api-saas`, `django-go-hybrid`, `go-core`, `go-backend-patterns` |
+| Backend 100 % Go (API / SaaS / Monolito) | `go` | `go-core`, `go-backend-patterns`, utilitarias |
+| Librería Django compartida | `django-library` | `django-core`, `django-library` |
+| Frontend Nx + Next.js + MUI | `react` | `react-next-core`, `react-mui-ui` + externas UX (`ui-ux-pro-max`, `ux-heuristics`) |
+| Librería React/TS compartida | `react-library` | `react-next-core`, `react-mui-ui`, `react-library` |
+| App móvil Flutter + BLoC | `flutter` | `flutter-core`, `flutter-ui` + externas UX (`ui-ux-pro-max`, `ux-heuristics`, `flutter-animations`, `flutter-adaptive-ui`) |
+| Librería Dart/Flutter compartida | `flutter-library` | `flutter-core`, `flutter-ui`, `flutter-library` |
+| Workspace multi-stack completo | `full-stack` | Todas las skills del store |
 
 ---
 

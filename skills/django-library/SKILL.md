@@ -1,12 +1,8 @@
 ---
 name: django-library
-description: >
-  Estándares para desarrollar, probar, mantener y publicar librerías Python/Django instalables y
-  reutilizables (modelos abstractos, mixins, constraints, utilidades DRF y management commands)
-  gestionadas con `uv`. Cubre gobernanza de cotas de versión sobre consumidores, shims PEP 562,
-  higiene de monkey-patches/metaclases para Python 3.13+/3.14 y Django 5+/6+, tests en SQLite en
-  memoria con modelos descartables, matriz multi-versión y dry-run en contenedores consumidores.
-  Activar al trabajar en cualquier paquete o librería Django compartida entre proyectos.
+description: >-
+  Estándares para librerías Python/Django con uv: cotas de versión, shims PEP 562, compatibilidad
+  Python/Django, tests SQLite y dry-run. Activar en paquetes Django reutilizables.
 ---
 
 # Librerías Python/Django Reutilizables

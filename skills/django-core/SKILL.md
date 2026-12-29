@@ -1,13 +1,8 @@
 ---
 name: django-core
 description: >-
-  Estándar unificado de backend Django (DRF + django-general-utils + PostgreSQL) para desarrollo,
-  revisión y mantenimiento de modelos BaseV3, serializers, viewsets, servicios, señales, helpers/utils,
-  admin, tests y factories con pytest, estilo Python/Ruff, búsqueda en PostgreSQL, eager loading y
-  rendimiento, exportaciones Excel/Polars y PDF, tablas derivadas, Cloud Tasks/Jobs/deploy en GCP,
-  management commands, commits/PRs, actualización de dependencias, inicialización de nuevos proyectos
-  Django + Docker y runbooks de salida a producción.
-  Usar siempre que se cree, edite, depure o revise código backend Django o su documentación técnica.
+  Estándar base Django/DRF + PostgreSQL: modelos BaseV3, serializers, viewsets, servicios, pytest,
+  Ruff, Excel/Polars, PDF, Docker y deploy GCP. Usar al crear, editar o revisar backend Django.
 ---
 
 # django-core — Estándar Unificado de Backend Django

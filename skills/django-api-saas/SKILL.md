@@ -1,13 +1,8 @@
 ---
 name: django-api-saas
-description: >
-  Patrones de arquitectura y seguridad para plataformas SaaS multi-tenant en Django/DRF:
-  aislamiento por schema (`django-tenants` y variante `django-tenant-users` con feature flags),
-  control de acceso por roles y scoping de querysets, WebSockets con Django Channels/Daphne,
-  panel interno staff-only (Django + HTMX + DataTables + CSP + IAP), captura centralizada de
-  errores multi-cliente, integraciones MCP/M2M, OAuth 2.1 + PKCE, webhooks anti-SSRF, idempotencia
-  y contrato de fixtures E2E con frontends hermanos. Activar al construir, extender o auditar APIs
-  SaaS multi-tenant en Django.
+description: >-
+  Patrones SaaS multi-tenant en Django/DRF: django-tenants, RBAC, Channels/WebSockets, panel HTMX,
+  MCP/OAuth 2.1, webhooks anti-SSRF y E2E. Activar en APIs SaaS multi-tenant Django.
 ---
 
 # Django API SaaS (Multi-tenant, Roles, Sockets, Panel y Operaciones)

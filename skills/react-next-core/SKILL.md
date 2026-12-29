@@ -1,14 +1,8 @@
 ---
 name: react-next-core
 description: >-
-  Estándar unificado de frontend React + Next.js (Pages Router + monorepo Nx + Redux Toolkit/RTK
-  Query + Formik/Yup + TypeScript + pnpm) para desarrollo, revisión y mantenimiento de rutas,
-  proxy/auth multi-tenant, capa API con FieldSelector/PickFromSchema, formularios, ESLint y
-  React Compiler, pruebas en 3 capas (Jest + Cypress component/E2E con sharding), presupuestos de
-  rendimiento y LazyMotion, Docker standalone + Cloud Run/GCP/Proxmox, captura de errores, SEO,
-  actualización segura de dependencias, commits/PRs e inicialización de nuevos proyectos con
-  react-general-utils.
-  Usar siempre que se cree, edite, depure o revise código frontend React/Next.js o su configuración.
+  Estándar base React + Next.js (Pages Router, Nx, RTK Query, Formik/Yup, TS, pnpm): rutas, auth
+  multi-tenant, API, ESLint, Jest/Cypress y Docker. Usar al crear o revisar frontend React/Next.js.
 ---
 
 # react-next-core — Estándar Unificado de Frontend React + Next.js

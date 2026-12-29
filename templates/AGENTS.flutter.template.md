@@ -4,11 +4,12 @@
 
 ## 1. Perfiles de arquitectura activos
 
-Este proyecto sigue las convenciones centralizadas de **`engineering-standards`**:
+Este proyecto sigue las convenciones centralizadas de **`engineering-standards`** (perfil `flutter` en `.agents/skills.json`):
 - **Obligatorio:** `flutter-core`
-- **Perfil UI/UX:** `flutter-ui` *(Material 3, modo oscuro, `AppShell`, formularios `flutter_form_builder`, tours `showcaseview`, escáneres, mapas — sustituir por `flutter-library` si este repo es una librería compartida)*
+- **Perfil UI/UX:** `flutter-ui` *(Material 3, modo oscuro, ergonomía táctil, usabilidad, accesibilidad, `AppShell`, formularios `flutter_form_builder`, tours `showcaseview`, escáneres, mapas — sustituir por `flutter-library` si este repo es una librería compartida)*
+- **Skills externas recomendadas (cargadas por perfil):** `ui-ux-pro-max`, `ux-heuristics`, `flutter-animations`, `flutter-adaptive-ui`
 
-> Si falta alguna skill en tu máquina, instala/actualiza `engineering-standards` una sola vez (`./install.sh` o `engineering-standards-sync`).
+> Para inicializar en tu máquina: `./install.sh --scoped`, `./install.sh --install-external flutter` y `./install.sh --init-project <ruta> --profile flutter`.
 
 ## 2. Identidad del proyecto
 

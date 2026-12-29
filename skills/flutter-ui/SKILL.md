@@ -1,13 +1,8 @@
 ---
 name: flutter-ui
 description: >-
-  Estándares de ingeniería de interfaz para aplicaciones móviles Flutter + Material 3:
-  theming claro/oscuro con tokens ColorScheme y shimmer seguro, AppShell y SafeArea,
-  BlocBuilder/BlocListener con FetchStatus, scroll infinito y filtros con grupos colapsables,
-  formularios flutter_form_builder, transiciones animations, tours guiados showcaseview
-  (PageTourMixin), HtmlText, escaneo por cámara (mobile_scanner) y lector físico IME,
-  y mapas interactivos con GoogleMap. Activar al diseñar, crear o revisar pantallas, widgets,
-  formularios, tours, escáneres o mapas en Flutter.
+  Estándares UI/UX Flutter + M3: dark mode WCAG, usabilidad, accesibilidad, listas, filtros,
+  formularios, animaciones, tours, escáneres y mapas. Activar al diseñar o mejorar pantallas Flutter.
 ---
 
 # Estándares de UI/UX en Flutter + Material 3
@@ -24,6 +19,7 @@ Consultar la referencia específica **antes** de escribir o modificar una pantal
 
 | Área | Referencia | Cuándo consultarla |
 |---|---|---|
+| **Diseño UX, usabilidad y a11y** | [references/ux-usability-and-a11y.md](references/ux-usability-and-a11y.md) | Ergonomía táctil (*thumb zone*, 48×48 dp), jerarquía visual y densidad, 8 heurísticas móviles, microcopy en español, contraste WCAG AA, `Semantics`/`tooltip`, `textScaler`, `disableAnimationsOf`, layout adaptativo |
 | **Widgets, listas y theming** | [references/widgets-lists-and-theming.md](references/widgets-lists-and-theming.md) | `AppTheme` M3, `applyShimmer()` en dark mode, contraste WCAG en contenedores semánticos, `AppShell` + `SafeArea`, acceso seguro a BLoC, `InfiniteScroll`, `RefreshIndicator`, `SearchFilterField` + `StatusFilterBar` + `GroupSectionHeader`, `.loading()`, `AppPickerSheet`, `RadioGroup<T>`, `HtmlText` |
 | **Formularios y escáneres** | [references/forms-and-scanners.md](references/forms-and-scanners.md) | `flutter_form_builder` + validadores, layout adaptativo (`420`/`600`), cámara unificada QR/1D (`QrScannerPage`), lector físico enterprise (`HardwareBarcodeScannerListener` en `OverlayEntry` + devolución de foco) |
 | **Animaciones y tours** | [references/animations-and-tours.md](references/animations-and-tours.md) | `FadeThroughTransition`, `SharedAxisTransition`, `FadeScaleTransition`, `OpenContainer`, `PageTourMixin` (`showcaseview`), `scope: tourKey` obligatorio, `colorScheme.primary`, `dispose()` defensivo |
@@ -57,7 +53,9 @@ Consultar la referencia específica **antes** de escribir o modificar una pantal
 | Bottom sheets de selección | `AppPickerSheet` + `RadioGroup<T>` | Duplicar chrome de bottom sheet o `groupValue`/`onChanged` deprecados en `RadioListTile` |
 | Tours guiados | `PageTourMixin<T>` con `scope: tourKey` explícito | `Showcase` sin `scope:` o apuntando a filas dinámicas |
 
-5. **Verificación visual y de interacción obligatoria:**
+5. **Usabilidad y accesibilidad desde el diseño:**
+   - Respetar área táctil mínima (`48×48 dp`), `tooltip:` en todo `IconButton`, una sola acción primaria por vista, estados vacíos/error con CTA accionable, escalado de texto sin recortes (`textScaler`) y movimiento reducido (`MediaQuery.disableAnimationsOf(context)`).
+6. **Verificación visual y de interacción obligatoria:**
    - Toda página nueva y toda tarjeta de lista con texto variable o `.loading()` debe incluir golden test multi-dispositivo (`360x800`, `414x896`, `768x1024`) con `alchemist` (`pageDeviceScenarios` para páginas, `deviceScenarios` para widgets sueltos).
    - Todo formulario en pantalla pequeña debe envolverse en `SingleChildScrollView` para evitar overflow al abrir el teclado.
    - Toda pantalla que use `HardwareBarcodeScannerListener` debe devolverle el foco explícitamente (`requestFocus()`) después de interactuar con otros inputs, dropdowns, diálogos o cámara.

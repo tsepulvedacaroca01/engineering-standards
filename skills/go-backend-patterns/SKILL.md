@@ -1,11 +1,8 @@
 ---
 name: go-backend-patterns
 description: >-
-  Patrones avanzados de backend en Go para plataformas SaaS multi-tenant (schemas PostgreSQL con
-  SET LOCAL search_path), WebSockets en tiempo real con coder/websocket y PostgreSQL LISTEN/NOTIFY
-  sin Redis, paneles SSR con templ + HTMX + Bootstrap 5 + embed.FS + CSP, y pipelines ETL/archivos
-  en streaming (Excel con excelize, ZIP/CSV, ClamAV, GCS, Gemini y correo transaccional).
-  Usar siempre que un proyecto o servicio Go implemente multi-tenancy, tiempo real, SSR o ETL.
+  Patrones Go avanzados: multi-tenant PostgreSQL search_path, WebSockets + LISTEN/NOTIFY sin Redis,
+  SSR templ + HTMX + CSP y ETL streaming. Activar en servicios Go SaaS, tiempo real, SSR o ETL.
 ---
 
 # go-backend-patterns — Patrones SaaS, Tiempo Real, SSR y ETL en Go

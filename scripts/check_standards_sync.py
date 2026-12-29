@@ -2,11 +2,13 @@
 """Verifica que el desarrollador tenga instaladas y al día las skills de engineering-standards.
 
 Pensado para ejecutarse en pre-commit o en un hook SessionStart de Claude/Antigravity.
+Soporta tanto el modo `scoped` (store en ~/.agents/standards-store/skills + .agents/skills.json)
+como el modo `global` (~/.agents/skills + ~/.gemini/config/skills).
 Nunca bloquea offline ni falla por falta de red: solo avisa por stderr si faltan
 skills requeridas o si origin/main tiene commits más nuevos (con caché de 24h).
 
 Uso:
-    python3 check_standards_sync.py django-core django-monolith
+    python3 check_standards_sync.py flutter-core flutter-ui
 """
 
 import json
@@ -17,7 +19,9 @@ import time
 from pathlib import Path
 
 CANONICAL_SKILLS_DIR = Path.home() / ".agents" / "skills"
+STORE_SKILLS_DIR = Path.home() / ".agents" / "standards-store" / "skills"
 GEMINI_SKILLS_DIR = Path.home() / ".gemini" / "config" / "skills"
+MODE_FILE = Path.home() / ".agents" / ".engineering-standards-mode"
 PATH_POINTERS = (
     Path.home() / ".agents" / ".engineering-standards-path",
     Path.home() / ".agents" / ".django-standards-path",
@@ -35,16 +39,36 @@ def find_standards_repo() -> Path | None:
             if (candidate / ".git").exists():
                 return candidate
 
-    core_skill = CANONICAL_SKILLS_DIR / "django-core"
+    for skill_name in ("dev-planning", "django-core"):
+        link = CANONICAL_SKILLS_DIR / skill_name
 
-    if core_skill.is_symlink():
-        resolved = core_skill.resolve()
-        candidate = resolved.parent.parent
+        if link.is_symlink():
+            resolved = link.resolve()
+            candidate = resolved.parent.parent
 
-        if (candidate / ".git").exists():
-            return candidate
+            if (candidate / ".git").exists():
+                return candidate
 
     return None
+
+
+def active_install_mode() -> str:
+    """Retorna el modo activo ('scoped' o 'global')."""
+    if MODE_FILE.is_file():
+        value = MODE_FILE.read_text(encoding="utf-8").strip()
+
+        if value in ("scoped", "global"):
+            return value
+
+    return "scoped" if STORE_SKILLS_DIR.is_dir() else "global"
+
+
+def skill_is_available(name: str, mode: str) -> bool:
+    """Comprueba disponibilidad en store local o directorio canónico global."""
+    if mode == "scoped" and (STORE_SKILLS_DIR / name / "SKILL.md").is_file():
+        return True
+
+    return (CANONICAL_SKILLS_DIR / name / "SKILL.md").is_file()
 
 
 def check_remote_updates(repo_dir: Path) -> str | None:
@@ -112,11 +136,8 @@ def check_remote_updates(repo_dir: Path) -> str | None:
 
 def main() -> int:
     required = sys.argv[1:] or ["django-core"]
-    missing = [
-        name
-        for name in required
-        if not (CANONICAL_SKILLS_DIR / name / "SKILL.md").is_file()
-    ]
+    mode = active_install_mode()
+    missing = [name for name in required if not skill_is_available(name, mode)]
 
     if missing:
         print(
@@ -126,11 +147,18 @@ def main() -> int:
         )
         print(
             "   Instálalas una sola vez con `./install.sh` desde el repo "
-            "engineering-standards (o `npx skills add <org>/engineering-standards -g -y`).\n",
+            "engineering-standards.\n",
             file=sys.stderr,
         )
 
         return 1 if os.environ.get("STANDARDS_STRICT") == "1" else 0
+
+    if mode == "scoped" and not (Path.cwd() / ".agents" / "skills.json").is_file():
+        print(
+            "\nℹ️  Modo scoped activo pero este proyecto aún no tiene `.agents/skills.json`.\n"
+            "   Genera el perfil con `./install.sh --init-project . --profile <perfil>`.\n",
+            file=sys.stderr,
+        )
 
     if GEMINI_SKILLS_DIR.is_dir():
         symlinked_gemini = [

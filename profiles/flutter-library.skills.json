@@ -1,0 +1,13 @@
+{
+  "entries": [
+    {
+      "path": "~/.agents/standards-store/skills",
+      "include_only": [
+        "flutter-core",
+        "flutter-ui",
+        "flutter-library",
+        "dev-planning"
+      ]
+    }
+  ]
+}

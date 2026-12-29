@@ -1,0 +1,13 @@
+{
+  "entries": [
+    {
+      "path": "~/.agents/standards-store/skills",
+      "include_only": [
+        "go-core",
+        "go-backend-patterns",
+        "dev-planning",
+        "docx-user-manual"
+      ]
+    }
+  ]
+}

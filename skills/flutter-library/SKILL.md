@@ -1,13 +1,8 @@
 ---
 name: flutter-library
-description: >
-  Estándares para desarrollar, empaquetar, probar, mantener y publicar librerías compartidas de Dart
-  y Flutter instalables entre múltiples aplicaciones (primitivas FetchStatus/QueryFields, kits de
-  Dio/BLoC, widgets Material 3 reutilizables, escáneres y tours guiados) gestionadas con Dart Pub
-  Workspaces. Cubre separación Dart puro vs Flutter UI, inversión de dependencias (TokenStore,
-  BaseUrlProvider), gobernanza de cotas de SDK y paquetes sobre consumidores, entrypoints granulares,
-  @Deprecated + SemVer, pruebas aisladas (dart test / flutter test / alchemist) y dry-run en apps
-  consumidoras. Activar al trabajar en cualquier paquete o librería Dart/Flutter reutilizable.
+description: >-
+  Estándares para librerías Dart/Flutter en Pub Workspaces: Dart puro vs UI, DI, entrypoints,
+  SemVer, tests aislados y dry-run. Activar al trabajar en paquetes Dart/Flutter compartidos.
 ---
 
 # Librerías Dart / Flutter Reutilizables

@@ -1,13 +1,8 @@
 ---
 name: react-mui-ui
-description: >
-  Estándares de ingeniería de interfaz para aplicaciones React 19 + Next.js + Material UI v9:
-  imports por ruta, slots/slotProps, Grid v2, modo oscuro desde el diseño con contraste WCAG y
-  cookies SSR, tablas avanzadas (AdvancedTable, filtros con nuqs, acciones de fila y en bloque),
-  modales y drawers apilables en Redux, inputs Formik memoizados y autoguardado, páginas de detalle,
-  visores perezosos de documentos, Highcharts adaptativo, control de acceso (RBAC), tours guiados
-  y protocolo obligatorio de verificación UX en navegador real. Activar al crear, modificar o
-  revisar cualquier pantalla, componente MUI, estilo sx, tabla, filtro, modal, drawer o formulario.
+description: >-
+  Estándares UI/UX React 19 + MUI v9: imports por ruta, Grid v2, dark mode WCAG, AdvancedTable,
+  modales/drawers Redux, Formik, RBAC, tours y auditoría UX. Activar al diseñar o editar UI MUI.
 ---
 
 # Estándares de UI/UX en React + Material UI v9

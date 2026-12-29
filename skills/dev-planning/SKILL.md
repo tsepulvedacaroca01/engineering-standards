@@ -1,12 +1,8 @@
 ---
 name: dev-planning
-description: >
-  Metodología estructurada para planificar, ordenar en etapas, estimar (con apoyo de agentes de IA)
-  y presentar propuestas de desarrollo al cliente antes de escribir código. Cubre el principio
-  modelo → soporte → interfaz, etapas de máximo 2 semanas con holgura, factor de ajuste con IA y
-  calibración real, definiciones progresivas `D#` con propuesta por defecto, formato de documento
-  al cliente y checklist de dimensionamiento por ítem. Activar al recibir documentos de
-  requerimientos, cambios de alcance o solicitudes de estimación y cronograma.
+description: >-
+  Metodología para planificar etapas (≤ 2 semanas), estimar con IA, registrar decisiones D# y
+  armar propuestas al cliente. Activar ante requerimientos, cambios de alcance o estimaciones.
 ---
 
 # Planificación de Desarrollo, Estimación y Propuesta al Cliente

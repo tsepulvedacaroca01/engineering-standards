@@ -1,13 +1,8 @@
 ---
 name: flutter-core
 description: >-
-  Estándar unificado de desarrollo móvil con Flutter y Dart 3 (FVM, flutter_bloc + bloc_concurrency,
-  ClientBloc con mixins auto-registrados, FetchStatus, caché con expiración y recuperación pasiva,
-  dio con DioInterceptor y refresh single-flight, login multi-tenant en dos pasos, QueryFields con
-  tipos contextuales, persistencia local Drift/SharedPreferences para apps offline-first,
-  isolates de background, permisos Android 11+, pirámide de tests en 5 capas
-  incluyendo goldens alchemist y performance tests, profiling de arranque/jank/APK y bootstrap).
-  Usar siempre que se cree, edite, depure, pruebe o inicialice un proyecto o módulo Flutter.
+  Estándar base Flutter y Dart 3: FVM, BLoC/ClientBloc, FetchStatus, dio, Drift offline-first,
+  permisos Android 11+, tests en 5 capas y profiling. Usar al crear, editar o probar código Flutter.
 ---
 
 # flutter-core — Estándar Unificado de Flutter y Dart 3

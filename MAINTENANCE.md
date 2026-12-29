@@ -22,6 +22,7 @@ Algo **NO entra** en `engineering-standards` (debe vivir en el `docs/` del proye
 ### Límites estrictos de tamaño
 | Tipo de archivo | Tope recomendado | Por qué |
 |---|---|---|
+| `description` en frontmatter de `SKILL.md` | **≤ 200 caracteres** (~2 líneas) | Se inyecta en el catálogo del prompt del sistema; descripciones largas agotan el presupuesto y provocan exclusión silenciosa de otras skills o plugins. |
 | `SKILL.md` de cada skill | **≤ 200 líneas** (~6–8 KB) | Se carga completo cuando se activa la skill; solo debe contener invariantes no negociables y la tabla de navegación hacia `references/`. |
 | Cada `references/<tema>.md` | **≤ 350–450 líneas** | Un tema = un archivo. El agente solo abre la referencia que necesita para la tarea actual (carga progresiva real). |
 | `AGENTS.md` de cada proyecto consumidor | **≤ 12 KB** (límite duro **< 24 KB**) | Antigravity trunca silenciosamente archivos de reglas > 24 KB; mantenerlo bajo 12 KB deja amplio margen y ahorra tokens en cada turno. |

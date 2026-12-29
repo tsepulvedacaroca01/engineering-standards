@@ -1,0 +1,38 @@
+{
+  "profiles": {
+    "flutter": [
+      {
+        "name": "ui-ux-pro-max",
+        "source": "nextlevelbuilder/ui-ux-pro-max-skill",
+        "purpose": "Inteligencia de diseño UI/UX, sistemas de diseño, accesibilidad y stack Flutter"
+      },
+      {
+        "name": "ux-heuristics",
+        "source": "wondelai/skills",
+        "purpose": "Auditoría de usabilidad (10 heurísticas de Nielsen + Steve Krug)"
+      },
+      {
+        "name": "flutter-animations",
+        "source": "madteacher/mad-agents-skills",
+        "purpose": "Animaciones Flutter (implícitas, explícitas, Hero, física y movimiento reducido)"
+      },
+      {
+        "name": "flutter-adaptive-ui",
+        "source": "madteacher/mad-agents-skills",
+        "purpose": "Diseño adaptativo y responsivo Flutter por restricciones y breakpoints"
+      }
+    ],
+    "react": [
+      {
+        "name": "ui-ux-pro-max",
+        "source": "nextlevelbuilder/ui-ux-pro-max-skill",
+        "purpose": "Inteligencia de diseño UI/UX, sistemas de diseño, accesibilidad y tipografía"
+      },
+      {
+        "name": "ux-heuristics",
+        "source": "wondelai/skills",
+        "purpose": "Auditoría de usabilidad (10 heurísticas de Nielsen + Steve Krug)"
+      }
+    ]
+  }
+}

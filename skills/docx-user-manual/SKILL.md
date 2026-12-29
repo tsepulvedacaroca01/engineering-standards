@@ -1,12 +1,8 @@
 ---
 name: docx-user-manual
-description: >
-  Flujo reproducible y agnóstico al proyecto para mantener manuales de usuario final en Markdown
-  como fuente de verdad y compilarlos automáticamente a Word (.docx) y PDF mediante Pandoc,
-  parches OOXML y LibreOffice headless (UNO). Evita pérdida de imágenes, duplicación exponencial
-  de `word/media/`, pies de figura fantasma, índice en inglés, tipografía rota en PDF y desfase
-  con el código. Activar al crear, actualizar o automatizar manuales de usuario entregados en
-  `.docx` y/o `.pdf`.
+description: >-
+  Flujo reproducible Markdown → Word (.docx) y PDF vía Pandoc, parches OOXML y LibreOffice headless
+  para manuales de usuario sin romper imágenes ni índices. Activar al crear o compilar manuales.
 ---
 
 # Manual de Usuario (.docx y .pdf) desde Markdown con Pandoc

@@ -1,10 +1,8 @@
 ---
 name: go-core
 description: >-
-  Estándar unificado de backend en Go (Go 1.24+, net/http, chi + huma/v2 OpenAPI 3.1, pgx/v5 + sqlc,
-  UUIDv7, concurrencia con errgroup, Cloud Tasks, Cloud Run Jobs con Cobra, slog/OpenTelemetry,
-  tests con go test -race y testcontainers, Docker distroless y despliegue en GCP/Proxmox).
-  Usar siempre que se cree, edite, depure, revise o inicialice un proyecto o servicio backend en Go.
+  Estándar base de backend Go 1.24+: chi + huma/v2, pgx/v5 + sqlc, UUIDv7, errgroup, Cloud Tasks/Jobs,
+  slog/OTel, tests -race/testcontainers y Docker distroless. Usar en proyectos o servicios Go.
 ---
 
 # go-core — Estándar Unificado de Backend Go

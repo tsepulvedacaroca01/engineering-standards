@@ -1,0 +1,20 @@
+{
+  "entries": [
+    {
+      "path": "~/.agents/standards-store/skills",
+      "include_only": [
+        "react-next-core",
+        "react-mui-ui",
+        "dev-planning",
+        "docx-user-manual"
+      ]
+    },
+    {
+      "path": "~/.agents/standards-store/external-skills",
+      "include_only": [
+        "ui-ux-pro-max",
+        "ux-heuristics"
+      ]
+    }
+  ]
+}

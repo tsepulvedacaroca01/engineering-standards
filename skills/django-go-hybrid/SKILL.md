@@ -1,12 +1,8 @@
 ---
 name: django-go-hybrid
 description: >-
-  Guía oficial de arquitectura híbrida Django + Go y migraciones progresivas Django → Go para mejorar
-  rendimiento, concurrencia, uso de memoria y costos en Cloud Run / Proxmox. Cubre matriz de decisión
-  ROI, patrones de integración (Strangler Fig por balanceador, WebSocket Gateway con LISTEN/NOTIFY,
-  workers Cloud Tasks I/O-bound, jobs ETL batch), tabla homóloga completa Django → Go y playbook de
-  migración en 6 fases. Activar al evaluar introducir Go en un proyecto Django, diseñar servicios
-  híbridos o planificar una migración de Django a Go.
+  Arquitectura híbrida Django + Go y migración progresiva: matriz ROI, Strangler Fig, WS Gateway,
+  workers I/O, ETL y playbook en 6 fases. Activar al combinar o migrar Django hacia Go.
 ---
 
 # django-go-hybrid — Arquitectura Híbrida Django + Go y Migración
