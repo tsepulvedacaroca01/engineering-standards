@@ -45,6 +45,7 @@ Este repositorio es **público**. Antes de hacer `git push` o aprobar un PR, ver
 - [ ] **Ejemplos genéricos:** usar entidades neutras (`Order`, `Item`, `Customer`, `Document`, `Category`, `Workspace`) en lugar de modelos privados de un cliente.
 - [ ] **Verificación rápida antes de commitear:**
   ```bash
+  python3 -m unittest discover -s tests -v
   git grep -iE "(AIza|sk-|ghp_|BEGIN PRIVATE KEY|@.*\.iam\.gserviceaccount\.com)" || echo "Limpio"
   ```
 

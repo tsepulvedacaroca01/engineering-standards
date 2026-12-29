@@ -138,7 +138,11 @@ Cada proyecto puede integrar `scripts/check_standards_sync.py` en `.pre-commit-c
 
 ---
 
-## Gobernanza, MCPs y mantención
+## Gobernanza, tests, MCPs y mantención
 
+- **Suite de tests automatizados (`tests/test_standards.py`):** valida frontmatter (`description ≤ 200` chars), límites de líneas, enlaces a `references/`, perfiles JSON, `install.sh` (`--scoped`/`--global`/`--init-project`/`--check`/`--uninstall`) en un `HOME` aislado y guardia de privacidad:
+  ```bash
+  python3 -m unittest discover -s tests -v
+  ```
 - [MAINTENANCE.md](MAINTENANCE.md): presupuesto de tokens (anti-bloat), privacidad de repositorio público y criterios de admisión antes de abrir un PR aquí.
 - [MCP_SETUP.md](MCP_SETUP.md): servidores MCP recomendados (`context7`, `playwright`, `context-mode`, Postgres dev) y matriz de configuración para **Codex, Gemini/Antigravity, Claude Code, Cursor** y otros agentes.
