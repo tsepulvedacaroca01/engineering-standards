@@ -11,8 +11,14 @@ jobs y métricas sin depender del Django Admin en producción.
 
 - **Montaje:** montar `main.panel` bajo `panel/` tanto en `main/urls_public.py` (dominio público,
   pantallas de plataforma sin tenant activo) como en `main/urls.py` (dominios de tenant). Toda vista
-  que opere sobre un tenant específico debe recibirlo por URL, nunca asumirlo del `Host`, y envolver
-  el `dispatch` en `tenant_context(tenant)` si ejecuta lógica tenant-scoped.
+  que opere sobre un tenant específico debe recibirlo por URL, nunca asumirlo del `Host`. Un mixin
+  de tenant envuelve `get`/`post` (nunca `dispatch`, para que `PermissionRequiredMixin` corra
+  primero) y despacha a `handle_get`/`handle_post` dentro de `tenant_context(tenant)`, evitando que
+  `def post()` en la subclase sombree al mixin.
+- **Aislamiento al iterar múltiples tenants:** cuando una vista resumen recorre todos los tenants
+  capturando `DatabaseError` (por esquemas incompletos o migraciones pendientes), envolver el bloque
+  en `with transaction.atomic(), tenant_context(tenant):` para que el fallo haga rollback solo de su
+  savepoint y no aborte la transacción envolvente (`InFailedSqlTransaction`).
 - **Regla de acceso (`has_panel_access(user)`):** permite únicamente `is_staff` o `is_superuser`.
   - Un usuario sin esos flags ve el **mismo error** que con contraseña incorrecta (no filtrar
     existencia de cuentas ni contraseñas válidas).
@@ -88,6 +94,9 @@ static/css/custom/<model>.css              # estilos del módulo (importado en c
    - Registro generado por el sistema (alertas, corridas, cargas) → lista filtrable + detalle solo
      lectura + acciones `POST` puntuales.
    - Señal operativa diaria → tarjeta en el inicio con presupuesto de queries testeado.
+   - Motor IA multi-tenant → centro operativo en `/panel/` con resumen cross-tenant y detalle por
+     tenant (toggles de activación, generación/estado de aprendizaje, disparos manuales redirigidos
+     con `NextUrlRedirectMixin.redirect_next` e historial con llamadas IA y tokens).
 3. **Templates con prefijo de app** (`<app>/<model>/...`) para evitar colisiones entre apps.
 
 ---
@@ -102,6 +111,9 @@ static/css/custom/<model>.css              # estilos del módulo (importado en c
   `__init__`, comprobar `self.instance._state.adding`, nunca `self.instance.pk is None`.
 - **Mensajes seguros sin `|safe`:** `system_messages.html` nunca usa `|safe`. Para formato en
   mensajes flash usar `format_html("... <b>{}</b>", valor)` (jamás `mark_safe` ni f-strings HTML).
+- **Formato de miles en Django 6 sin `humanize`:** si `django.contrib.humanize` no está instalado,
+  usar el filtro integrado `|floatformat:"0g"` (en tests bajo locale español, normalizar el espacio
+  no divisible `\xa0` al comparar valores formateados).
 - **Columna «Acciones»:** siempre última (`class="table-actions"`), máximo 3 botones visibles (2
   acciones frecuentes con tooltip + botón «Más acciones» con dropdown `data-bs-popper-config='{"strategy": "fixed"}'`
   para no recortarse dentro de `.table-responsive`). Acciones destructivas al final del menú tras un
@@ -167,6 +179,9 @@ class AlertAjaxDatatableView(PanelAjaxDatatableView):
    con un callable perezoso para no repetir queries `DISTINCT` en cada paginación AJAX.
 6. **Carga condicional de estáticos:** incluir `datatable_styles.html`/`datatable_scripts.html` solo
    en páginas con tabla.
+7. **Tablas tenant-scoped:** cuando la página recibe `tenant_pk` en la URL, la subclase de
+   `PanelAjaxDatatableView` sobrescribe `get_page_url()` pasando `kwargs={"tenant_pk": self.tenant.pk}`
+   para que `render_cell` construya `next_url` correctamente.
 
 ---
 

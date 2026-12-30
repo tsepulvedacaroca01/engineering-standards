@@ -57,6 +57,8 @@ animaciones y soporte dual claro/oscuro en aplicaciones React 19 + Next.js + Mat
 - `MenuItem` fuera de `Menu`/`MenuList` y `Tab` fuera de `Tabs` lanzan error en runtime.
 - `TablePagination` formatea números por defecto; personalizar vía `labelDisplayedRows`.
 - `ListItemIcon` tiene `min-width: 36px`; en `TextField select`, `InputLabel` se renderiza como `div`.
+- **`Autocomplete` `renderInput` con `slotProps`:** al personalizar `slotProps={{ input: ... }}` propagar siempre `...params.slotProps` para conservar `params.slotProps.htmlInput` (`inputRef`) y evitar `TypeError: Cannot read properties of null (reading 'focus')`.
+- **`TextField select` con opción «Todos»:** evitar `value=""` para opciones seleccionables explícitas; usar un sentinela (p. ej. `'all'`) y mapearlo a `null` al construir el payload.
 
 ---
 

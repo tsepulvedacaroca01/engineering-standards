@@ -164,17 +164,29 @@ persistido por usuario en backend (`tour_key`, `status`, `tour_version`, `last_s
   actual, límite y estimación máxima aproximada). Las simulaciones que reutilizan vectores guardados
   o estadística deben etiquetarse claramente como **`0 tokens`**.
 - **Controles de alcance y anti-repetición en pools grandes:**
-  - Antes de reprocesar registros descartados, mostrar en un modal informativo la **última ejecución**,
-    la **última modificación de configuración/catálogo**, un aviso destacado si no hubo cambios desde
-    el último reproceso, selector de **tope de llamadas IA**, **ventana de fechas** y ventana de
+  - Antes de reprocesar registros descartados, pedir siempre una vista previa fresca al abrir el
+    modal (`refetchOnMountOrArgChange: true`) y mostrar la **última ejecución**, la **última
+    modificación de configuración/catálogo**, un aviso destacado si no hubo cambios desde el último
+    reproceso, selector de **tope de llamadas IA**, **ventana de fechas** y ventana de
     **enfriamiento (cooldown)** en servidor.
+  - Cuando el botón de envío esté deshabilitado, explicar el motivo explícito (`disabledReason`)
+    tanto en el pie del modal como en el tooltip (nunca dejar un botón deshabilitado mudo).
   - En pools masivos (ej. `> 500` registros), exigir checkbox de confirmación explícita del usuario.
-- **Telemetría en vivo unificada:** las tarjetas de seguimiento de corridas manuales y reprocesos
-  deben mostrar fase, barra de progreso (determinada solo si se conoce el total), **llamadas IA
-  reales vs tope (`X / Y`)**, **tokens consumidos** (con tooltip de entrada/salida) y **velocidad
-  promedio** (`registros/seg`), asegurando en backend que el tope corte el bucle sin inflar contadores
-  ni registrar ítems no evaluados.
+- **Telemetría en vivo unificada y embudo explícito:**
+  - Distinguir claramente en copy, modales y tooltips las etapas del embudo (**Evaluadas → Coinciden
+    → Asignadas**).
+  - Mostrar el gasto real de **tokens** tanto en vivo (sumando entrada/salida en la tarjeta desde el
+    inicio de la corrida) como en el historial (columna ordenable, resumen agregado y exportación
+    Excel).
+  - Las tarjetas de seguimiento de corridas manuales y reprocesos deben mostrar fase, barra de
+    progreso (determinada solo si se conoce el total), **llamadas IA reales vs tope (`X / Y`)**,
+    **tokens consumidos** (con tooltip de entrada/salida) y **velocidad promedio**
+    (`registros/seg`), asegurando en backend que el tope corte el bucle sin inflar contadores ni
+    registrar ítems no evaluados.
 - **Autoaprendizaje IA versionado y editable:** cuando el feedback del equipo retroalimenta el
-  prompt, exponer un interruptor explícito (apagado por defecto), límites de caracteres/intervalo/
-  retención, snapshots inmutables con `diff`, opción de fijar/revertir/eliminar versiones previas y
-  listado auditable de registros aprobados/rechazados con exclusión individual sin borrar historial.
+  prompt, exponer un interruptor explícito (apagado por defecto) aclarando en UI y en el propio
+  prompt su rol **complementario y no restrictivo** respecto al catálogo o reglas base; fijar un
+  tope de versiones retenidas (p. ej. 10), usar unidades en español (**«caracteres»**, nunca
+  `chars`), ofrecer snapshots inmutables con `diff`, opción de fijar/revertir/eliminar versiones
+  previas y listado auditable de registros aprobados/rechazados con exclusión individual sin borrar
+  historial.
