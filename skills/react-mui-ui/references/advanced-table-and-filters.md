@@ -200,3 +200,14 @@ const queryParsers = {
   `≤ 3` botones en `RowActions`, `ListOverviewStrip` en listas con filtros y ausencia de `Metric`
   suelto como resumen de lista. Toda exención legítima se registra con motivo en la configuración del
   script (exenciones obsoletas fallan).
+
+### 6.1 Cifras clicables con affordance visual (`CountLink`)
+
+- Todo número interactivo dentro de una tabla o tarjeta (que abre un modal de detalle o navega a un
+  listado filtrado) debe renderizarse dentro de una **píldora tintada** (`inline-flex`, `borderRadius: 1.5`,
+  `border: 1px solid`, fondo `alpha(accent, isDark ? 0.16 : 0.08)`, borde `alpha(accent, isDark ? 0.35 : 0.22)`
+  y contraste reforzado en `:hover` y `:focus-visible`).
+- Mantener el valor **`0` como texto plano secundario** sin fondo ni enlace, ya que no hay registros detrás.
+- Cuando la prop `sx` del componente se define como función `(theme) => ({ ... })`, **nunca** hacer
+  spread (`{ ...pillSx }`) porque descarta la función en tiempo de ejecución; devolver siempre la
+  función completa desde un helper parametrizado (`getPillSx(color, isButton)`).

@@ -71,12 +71,12 @@ function CustomerNameField() {
 | Componente | Uso | Notas clave |
 |---|---|---|
 | `TextField` | Texto estándar | `slotProps={{ htmlInput: { maxLength } }}` constante |
-| `TextNumberField` | Montos, cantidades, porcentajes, topes/cuotas (`react-number-format`) | Aplicar máscara numérica con separador de miles en todo campo numérico entero (`thousandSeparator: '.'`, `decimalScale: 0`, `decimalSeparator: ','`, `prefix`) en constante de módulo |
+| `TextNumberField` | Montos, cantidades, porcentajes, topes/cuotas (`react-number-format`) | Aplicar máscara numérica con separador de miles en todo campo numérico entero (`thousandSeparator: '.'`, `decimalScale: 0`, `decimalSeparator: ','`, `prefix`) en constante de módulo. Normalizar valores decimales de API (ej. `"1000000.00"` → `"1000000"`) antes de inicializar el estado |
 | `TextMaskField` | Teléfonos y códigos con patrón (`react-imask`) | No usar para identificadores fiscales con dígito verificador |
 | `RutField` | Identificador fiscal chileno (RUT/RUN) | Máscara en vivo `12.345.678-5` sin salto de cursor; guarda valor **canónico** `12345678-K` en Formik; soporta pegar con/sin formato, `rutSchema()` en Yup, `inputMode="text"` (tecla `K`), modo `soft` opcional |
 | `UrlSearchField` | Buscador de listado ligado a URL (`nuqs`) | No usa Formik; buffer local + debounce (300 ms o adaptativo) + Enter/limpiar |
 | `Autocomplete` | Select local (enums, listas cortas) | `options`, `getOptionLabel`, `isOptionEqualToValue` estables |
-| `AutocompleteServerSide` | Select remoto con scroll infinito (RTK Query infinite) | Debounce 750 ms (`?search=`), `getOptions`/`getOptionLabel` y `filter` estables |
+| `AutocompleteServerSide` | Select remoto con scroll infinito (RTK Query infinite) | Debounce 750 ms (`?search=`), `getOptions`/`getOptionLabel` y `filter` estables. Para búsquedas rápidas por código/identificador usar `<Autocomplete>` con `useDebounce(350)` + query lazy (mín. 2 caracteres, spinner de carga y `freeSolo` si aplica) |
 | `Checkbox` / `MultipleCheckbox` / `Switch` / `RadioGroup` | Booleanos y selección en lista | `RadioGroup` exige `getOptionLabel` y `getOptionValue`; `MultipleCheckbox` usa filas `memo`. En selectores de permisos/alcances con «Seleccionar todos», exigir confirmación previa y colapsar por defecto explicaciones largas de opciones sensibles (ej. consumo de IA) |
 | `DatePicker` / `DateTimePicker` / `TimePicker` | Fechas y horas (`@mui/x-date-pickers`) | Dentro de popovers o drawers usar **`LazyDatePicker`** (~140 KB fuera del chunk inicial) |
 | `SingleDropZone` / `MultipleDropZone` | Subida de archivos | Para múltiples archivos integrados a Formik, gestionar el array con `useFormikField` + `useDropzone` en un componente `memo` sin estado interno paralelo |
@@ -85,7 +85,12 @@ function CustomerNameField() {
 
 ---
 
-## 4. Patrón de autoguardado (`useAutosave`)
+## 4. Patrón de autoguardado (`useAutosave`) y paneles dinámicos
+
+- **Paneles de resultado/simulación o banners de estado:** envolver su aparición y cierre con
+  `<Collapse in={open} unmountOnExit>` para evitar saltos bruscos de layout y permitir cerrarlos con
+  control explícito (`onClose`). Los registros de ejemplo dentro de una simulación deben enlazar al
+  detalle real en nueva pestaña (`target="_blank" rel="noopener noreferrer"`).
 
 Al **editar un registro existente** con campos o filas independientes, usar autoguardado en lugar de
 multiplicar botones «Guardar». **No usarlo** en formularios de creación ni cuando exista validación

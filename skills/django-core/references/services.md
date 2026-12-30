@@ -238,3 +238,12 @@ A diferencia de los ViewSets, aquí no existe `AutoEagerLoadingMixin`. Antes de 
 1. Revisar loops sobre colecciones en busca de accesos a FKs sin `select_related`/`prefetch_related`, queries por iteración (reemplazar con `in_bulk()` / dict previo), `save()` por iteración (reemplazar con `bulk_update`/`bulk_create`), `@property` ocultas o llamadas HTTP 1-a-1.
 2. Si el queryset entra por parámetro (`order_queryset=None`), documentar en el docstring qué `select_related`/`prefetch_related` debe traer el caller; si el servicio arma su default, optimizarlo ahí.
 3. Medir con `CaptureQueriesContext` (y `mock.call_count` para APIs externas) comparando **1 elemento vs N elementos (10)** y dejar el test de regresión ejecutado contra Postgres real.
+
+## 8. Procesos IA por lotes y autoaprendizaje versionado
+
+1. **Presupuesto global de llamadas IA en orquestadores multi-regla:** cuando un job evalúa múltiples configuraciones (`RuleConfig`) en la misma corrida, pasar un `remaining_ai_calls` compartido y decrementarlo tras cada línea. Verificar el tope **antes** de incrementar contadores (`total_evaluated`) o crear ítems de historial, para evitar filas falsas sin evaluación real. Persistir `total_ai_calls`, `total_input_tokens`, `total_output_tokens`, `total_tokens` y `started_at` (velocidad promedio).
+2. **Re-evaluación masiva protegida:** ante pools grandes, exponer un endpoint de *preview* con cuota disponible, tokens estimados por llamada, última modificación de configuración/catálogo frente a la última corrida y estado de *cooldown* temporal (`reeval_cooldown`). Hacer cumplir el *cooldown* y el tope en el servidor (`trigger`), no solo en la UI.
+3. **Autoaprendizaje IA versionado e inmutable:**
+   - Configuración por `RuleConfig` con `is_enabled=False` por defecto: apagado, el prompt del sistema debe permanecer **carácter por carácter idéntico**.
+   - Snapshots (`LearningVersion`) inmutables en actualización, con `UniqueConstraint` parcial (`is_current=True`), `diff_text` unificado, soporte para fijar una versión (`pinned_version`, rollback) y poda automática sobre `max_versions_kept` que protege siempre la vigente y la fijada.
+   - Sanitizar entradas del usuario (PII, instrucciones de sistema/inyección) antes de persistir o inyectar; ofrecer modo estadístico de **0 tokens** como respaldo si falla la IA o se agota la cuota.

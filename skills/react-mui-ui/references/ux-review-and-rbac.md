@@ -154,3 +154,27 @@ persistido por usuario en backend (`tour_key`, `status`, `tour_version`, `last_s
     `localhost` / `127.0.0.1`). **Jamás** redirigir usando `redirect_uri` crudo del query string.
   - Advertir explícitamente al usuario cuando el cliente OAuth fue registrado dinámicamente por un
     tercero.
+
+---
+
+## 5. Transparencia de consumo IA y control de reprocesos masivos
+
+- **Costo explícito antes de ejecutar:** toda acción que invoque un LLM o genere embeddings nuevos
+  debe advertir en el botón/pestaña/modal que **consume tokens de la cuota mensual** (mostrando uso
+  actual, límite y estimación máxima aproximada). Las simulaciones que reutilizan vectores guardados
+  o estadística deben etiquetarse claramente como **`0 tokens`**.
+- **Controles de alcance y anti-repetición en pools grandes:**
+  - Antes de reprocesar registros descartados, mostrar en un modal informativo la **última ejecución**,
+    la **última modificación de configuración/catálogo**, un aviso destacado si no hubo cambios desde
+    el último reproceso, selector de **tope de llamadas IA**, **ventana de fechas** y ventana de
+    **enfriamiento (cooldown)** en servidor.
+  - En pools masivos (ej. `> 500` registros), exigir checkbox de confirmación explícita del usuario.
+- **Telemetría en vivo unificada:** las tarjetas de seguimiento de corridas manuales y reprocesos
+  deben mostrar fase, barra de progreso (determinada solo si se conoce el total), **llamadas IA
+  reales vs tope (`X / Y`)**, **tokens consumidos** (con tooltip de entrada/salida) y **velocidad
+  promedio** (`registros/seg`), asegurando en backend que el tope corte el bucle sin inflar contadores
+  ni registrar ítems no evaluados.
+- **Autoaprendizaje IA versionado y editable:** cuando el feedback del equipo retroalimenta el
+  prompt, exponer un interruptor explícito (apagado por defecto), límites de caracteres/intervalo/
+  retención, snapshots inmutables con `diff`, opción de fijar/revertir/eliminar versiones previas y
+  listado auditable de registros aprobados/rechazados con exclusión individual sin borrar historial.
