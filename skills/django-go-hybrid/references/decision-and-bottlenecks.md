@@ -17,6 +17,8 @@ Todo proyecto Django que evalúe incorporar Go debe responder primero **dónde e
      - Workers WSGI/ASGI (`concurrency=6–8`, `2 GiB` RAM) saturados esperando respuestas de APIs externas lentas (`10–30 s` por tarea).
      - WebSockets manteniendo vivas instancias pesadas de `2 GiB` todo el día y consumiendo cupos HTTP de la API.
      - Monolito Gunicorn WSGI síncrono con pocos workers bloqueados por exportaciones o proxies I/O largos.
+3. **¿Es un job de baja frecuencia acoplado al dominio?**
+   - Jobs batch que corren **1–2 veces al día en `< 1 min`**, cuyo trabajo efectivo es SQL o unas pocas llamadas HTTP y que comparten reglas críticas de negocio con Django (facturación, redondeos `Decimal`, congelamiento o alertas operativas), **se mantienen en Django**: extraerlos a Go solo ahorraría segundos de arranque (centavos al mes) a cambio de duplicar reglas y abrir riesgo de divergencia silenciosa.
 
 ---
 

@@ -31,6 +31,7 @@ Cada comportamiento se prueba en **la capa más barata capaz de verificarlo**. N
   - En `libs/pages`, Jest solo cubre lógica pura extraída (sin JSX); no fijar umbral global ahí.
 - **Tests de coste de rendimiento:** afirmar **conteos** (renders, llamadas a parser/red) o un **cociente relativo** contra una línea base en la misma corrida — nunca umbrales absolutos en milisegundos (flaky bajo carga).
 - **Paquetes solo-ESM (`jose`, etc.):** incluirlos en `transformIgnorePatterns` de `jest.config.ts` + `allowJs: true` en `tsconfig.spec.json`.
+- **Specs DOM ligeros sin `@testing-library/react`:** cuando un proyecto no incluya `@testing-library/react`, los specs de componentes puntuales bajo `/** @jest-environment jsdom */` usan `createRoot` (`react-dom/client`) + `act` (`react`) con limpieza explícita del contenedor en `finally`.
 - **Trampa TS5069 en `typecheck`:** `tsconfig.json` de una librería **no debe referenciar** `tsconfig.spec.json` si este no es `composite: true`; de lo contrario `tsc --build --emitDeclarationOnly` falla con `TS5069`.
 
 ---

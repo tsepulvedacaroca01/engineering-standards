@@ -114,3 +114,21 @@ Una tabla derivada **nunca puede cambiar una cifra**. Toda tabla derivada requie
 4. **Diff byte a byte:** antes y después del cambio contra el endpoint real sobre el mismo conjunto de ventanas y filtros (salvo contadores dependientes del reloj).
 
 > **Advertencia sobre mediciones locales:** la base de desarrollo suele ser varias veces más chica y tener mucho mayor cache hit ratio que producción (donde una query de 0,3 s en dev puede tardar 9 s). Cualquier consulta de diagnóstico sobre producción se hace exclusivamente en modo solo lectura (`default_transaction_read_only=on`, `statement_timeout`) con autorización explícita del usuario.
+
+---
+
+## 6. Tablas satélite 1:1 para normalización multimoneda y tipos de cambio
+
+Cuando una entidad principal (`Order`, `Document`, `Item`) almacena campos pesados (`JSON`, vectores `pgvector` HNSW, índices GIN de texto) y necesita mostrar/filtrar/ordenar sus montos en múltiples monedas:
+
+1. **Tabla satélite 1:1 en lugar de columnas mutables en la tabla padre:** evitar actualizar miles de filas de la tabla pesada cada día por variaciones de tipo de cambio. Guardar los montos normalizados (inicial/final o subtotal/total), moneda origen, fecha de referencia, tasas usadas y bandera `is_locked` en una tabla satélite compacta con índices B-tree parciales por moneda.
+2. **Congelamiento explícito por ciclo de vida:**
+   - Registros abiertos (`is_locked=False`): se refrescan diariamente en **una sola sentencia SQL `UPDATE ... FROM`** contra la tabla de tasas vigentes (idempotente).
+   - Registros cerrados o terminales (`is_locked=True`): quedan congelados con la tasa de su fecha de cierre efectivo.
+3. **Lectura autoritativa de tasas (sin caché positivo en memoria de proceso):**
+   - **Nunca** cachear tasas exactas en `LocMemCache` cuando procesos de cobro/checkout comparan precios entre cotización y confirmación: una actualización SQL directa o desde otra instancia deja datos obsoletos y puede omitir cambios de precio.
+   - Mantener **únicamente caché negativo** (fallos o feriados del proveedor externo) y memoización por request en memoria efímera; los endpoints de lectura **nunca** disparan llamadas HTTP síncronas al proveedor cambiario.
+4. **Hardening de consultas y exportaciones:**
+   - Validar estrictamente rangos numéricos en filtros (`is_finite()`, `>= 0` y cota superior acorde al `DecimalField`).
+   - Aplicar `select_related` condicional sobre la tabla satélite (solo cuando la respuesta o el ordenamiento la necesitan).
+   - Sanitizar los parámetros de moneda antes de volcarlos a la hoja `Filtros` de exportaciones Excel.
